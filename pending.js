@@ -30,7 +30,18 @@ const list = (t, M) => M.length?`<div class="pd-list">${M.map(s=>`<div class="pd
 function show(k, id){ const t=find(k,id); if(!t) return; const M=miss(t);
   modal(`<div class="pd"><h3>⏳ មិនទាន់ធ្វើ — ${esc(t.title)}</h3><p class="note">🏫 ${esc(t.c.name)} • ${t.sub} • ✅ ${t.c.students.length-M.length}/${t.c.students.length} បានធ្វើ</p>
     ${list(t,M)}
-    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button>${M.length?`<button class="btn sun" onclick="Pending.remind('${k}','${id}')">📣 រំលឹកអ្នកមិនទាន់ធ្វើ (${M.length})</button>`:''}</div></div>`); }
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button><button class="btn ghost" onclick="Pending.results('${k}','${id}')">📊 មើលលទ្ធផល</button>${M.length?`<button class="btn sun" onclick="Pending.remind('${k}','${id}')">📣 រំលឹកអ្នកមិនទាន់ធ្វើ (${M.length})</button>`:''}</div></div>`); }
+/* 📊 results of one exam session / worksheet: who did it, score, time — and who hasn't */
+function results(k, id){ if(k==='ws'&&window.WS&&WS.results) return WS.results(id);
+  const t=find(k,id); if(!t) return; const X=(window.Exam&&Exam.data())||{}, best={};
+  (X.results||[]).filter(r=>r.sess===id).forEach(r=>{ let sid=r.sid; if(!sid&&r.uid){ const u=users().find(x=>x.id===r.uid); sid=u&&u.studentId; } if(!sid) return; if(!best[sid]||r.s>best[sid].s) best[sid]=r; });
+  const R=t.c.students.map(s=>({s, r:best[s.id]})).sort((a,b)=>(b.r?b.r.pct:-1)-(a.r?a.r.pct:-1)), done=R.filter(x=>x.r), avg=done.length?Math.round(done.reduce((a,x)=>a+x.r.pct,0)/done.length):null;
+  const se=(X.open||[]).find(x=>x.id===id)||{};
+  modal(`<h3>📊 លទ្ធផល — ${esc(t.title)}</h3><p class="note">🏫 ${esc(t.c.name)} • ✅ ${done.length}/${t.c.students.length} បានប្រឡង${avg!=null?` • មធ្យម ${avg}%`:''}</p>
+    <div class="cl-tablewrap" style="max-height:60vh"><table class="cl-table"><thead><tr><th>#</th><th class="l">សិស្ស</th><th>ពិន្ទុ</th><th>%</th><th>រយៈពេល</th><th>ពេលប្រគល់</th></tr></thead><tbody>
+    ${R.map((x,i)=>{ const r=x.r; return `<tr><td>${r?i+1:''}</td><td class="l">${esc(x.s.name)}</td><td>${r?r.s+'/'+r.t:'<span class="pd-no">⏳ មិនទាន់</span>'}</td><td>${r?`<span class="gr" style="background:${r.pct>=80?'#16a34a':r.pct>=50?'#2563eb':'#dc2626'}">${r.pct}%</span>`:''}</td><td>${r&&r.mins!=null?r.mins+' នាទី':''}</td><td>${r?new Date(r.ts).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):''}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">${R.length-done.length?`<button class="btn ghost" onclick="Pending.show('${k}','${id}')">⏳ មិនទាន់ (${R.length-done.length})</button>`:''}${window.Exam&&Exam.toScores&&se.n?`<button class="btn teal" onclick="Exam.toScores(${se.n})">➡️ ដាក់ពិន្ទុចូលពិន្ទុប្រចាំខែ</button>`:''}</div>`);
+  document.getElementById('modal').classList.add('wide'); }
 function remind(k, id, quiet){ const t=find(k,id); if(!t) return 0; let n=0;
   miss(t).forEach(s=>{ const u=uOf(t.c,s.id); if(u&&window.Notify&&Notify.post){ Notify.post(t.c.id,{to:u.id, kind:'task', t:`⏰ រំលឹក៖ ${t.title.replace(/^\S+\s/,'')}`, x:'អ្នកមិនទាន់ធ្វើទេ — ចូល 📝 កិច្ចការ ដើម្បីធ្វើឥឡូវនេះ 🙏'}); n++; } });
   if(!quiet){ closeModal(); toast(n?`📣 បានរំលឹកសិស្ស ${n} នាក់`:'⚠️ សិស្សទាំងនេះមិនទាន់មានគណនី App'); } return n; }
@@ -42,9 +53,9 @@ function tab(el, c){ if(!el) return; if(!c){ el.innerHTML='<div class="panel"><p
     <p class="note">បង្ហាញតែប្រឡង និងសន្លឹកលំហាត់ដែលកំពុងបើក • ចុចលើកាត ដើម្បីមើល និងរំលឹក</p></div>
     ${T.length?T.map(t=>{ const M=miss(t), n=t.c.students.length, d=n-M.length; return `<div class="panel pd-card ${M.length?'':'ok'}" style="margin-top:12px">
       <div class="pd-ch"><div><b>${esc(t.title)}</b><small>${t.sub}</small></div><div class="pd-pr"><span>✅ ${d}/${n}</span><i><s style="width:${n?d/n*100:0}%"></s></i></div>
-        ${M.length?`<button class="btn ghost sm" onclick="Pending.remind('${t.k}','${t.id}')">📣 រំលឹក</button>`:''}</div>
+        <button class="btn ghost sm" onclick="Pending.results('${t.k}','${t.id}')">📊 លទ្ធផល</button>${M.length?`<button class="btn ghost sm" onclick="Pending.remind('${t.k}','${t.id}')">📣 រំលឹក</button>`:''}</div>
       ${list(t,M)}</div>`; }).join(''):'<div class="panel" style="margin-top:12px"><p class="pd-ok">📭 មិនមានប្រឡង ឬសន្លឹកលំហាត់កំពុងបើកសម្រាប់ថ្នាក់នេះទេ</p></div>'}`; }
 function remindAll(cid){ const c=CLS().find(x=>x.id===cid); if(!c) return; let n=0; tasks(c).forEach(t=>{ n+=remind(t.k,t.id,true); }); toast(n?`📣 បានផ្ញើការរំលឹក ${n} ដង`:'⚠️ គ្មានសិស្សមានគណនីដែលត្រូវរំលឹក'); }
 
-window.Pending = { tasks, btn, show, remind, remindAll, tab };
+window.Pending = { results, tasks, btn, show, remind, remindAll, tab };
 })();

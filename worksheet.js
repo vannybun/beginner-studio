@@ -81,7 +81,7 @@ function assignRow(a, cs){
   return `<div class="ws-asg ${a.open?'':'closed'}"><span class="st">${a.open?'● បើក':'⛔ បិទ'}</span><b>${a.mode==='do'?'✍️ ធ្វើលើទូរស័ព្ទ':'📖 សរសេរក្នុងសៀវភៅ'}</b>
     <span>🏫 ${esc(c.name)} • ${total(a.ws)} សំណួរ • ${new Date(a.ts).toLocaleDateString('en-GB')}</span>
     <span class="cnt">✅ ${who.size}/${c.students.length}${avg!=null?` • មធ្យម ${avg}%`:''}</span>${a.open&&window.Pending?Pending.btn('ws',a.id):''}
-    <button class="btn sm ghost" onclick="WS.results('${a.id}')">📊 លទ្ធផល</button>
+    <button class="btn sm ghost" onclick="WS.results('${a.id}')">📊 លទ្ធផល</button>${a.mode==='do'?`<button class="btn sm ghost" onclick="WS.toScores('${a.id}')">➡️ ពិន្ទុខែ</button>`:''}
     <button class="btn sm ghost" onclick="WS.toggle('${a.id}')">${a.open?'⛔ បិទ':'🔓 បើកវិញ'}</button>
     <button class="btn sm ghost" onclick="WS.del('${a.id}')">🗑</button></div>`;
 }
@@ -101,9 +101,32 @@ function results(id){
   modal(`<h3>📊 លទ្ធផល — ${esc(a.ws.title)} (${a.mode==='do'?'✍️ ធ្វើលើទូរស័ព្ទ':'📖 សរសេរក្នុងសៀវភៅ'})</h3>
     <div class="cl-tablewrap" style="max-height:60vh"><table class="cl-table"><thead><tr><th class="l">សិស្ស</th><th>ស្ថានភាព</th>${a.mode==='do'?'<th>ពិន្ទុ</th><th>%</th>':''}<th>ពេល</th></tr></thead><tbody>
     ${c.students.map(s=>{ const r=best[s.id]; return `<tr><td class="l">${esc(s.name)}</td><td>${r?'✅':'—'}</td>${a.mode==='do'?`<td>${r?r.s+'/'+r.t:''}</td><td>${r?`<span class="gr" style="background:${r.s/r.t>=.8?'#16a34a':r.s/r.t>=.5?'#2563eb':'#dc2626'}">${Math.round(r.s/r.t*100)}%</span>`:''}</td>`:''}<td>${r?new Date(r.ts).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):''}</td></tr>`; }).join('')}
-    </tbody></table></div>${window.IS_WEB?'<p class="note">🔄 បើកទំព័រឡើងវិញ ដើម្បីឃើញលទ្ធផលថ្មីពីទូរស័ព្ទសិស្ស</p>':''}`);
+    </tbody></table></div>${window.IS_WEB?'<p class="note">🔄 បើកទំព័រឡើងវិញ ដើម្បីឃើញលទ្ធផលថ្មីពីទូរស័ព្ទសិស្ស</p>':''}
+    ${a.mode==='do'?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn teal" onclick="WS.toScores('${id}')">➡️ ដាក់ពិន្ទុចូលពិន្ទុប្រចាំខែ</button></div>`:''}`);
   $('#modal').classList.add('wide');
 }
+/* ➡️ worksheet scores → class monthly scores (like the exam import) • several worksheets = average % */
+function toScores(id){ const a=W.list.find(x=>x.id===id); if(!a) return; const c=classes().find(x=>x.id===a.cls); if(!c) return toast('រកថ្នាក់មិនឃើញ');
+  const D=window.Class&&Class.data(); const L=W.list.filter(x=>x.cls===c.id&&x.mode==='do').sort((x,y)=>y.ts-x.ts), mk=new Date(a.ts).toISOString().slice(0,7);
+  const col=(c.cols||[]).find(x=>x.id==='hw')||(c.cols||[])[0];
+  modal(`<h3>➡️ ដាក់ពិន្ទុកិច្ចការចូលពិន្ទុប្រចាំខែ</h3>
+    <p class="km">🏫 ថ្នាក់ «${esc(c.name)}» • ខែ <input type="month" id="wsM" class="cl-in" value="${(D&&D.month)||mk}"></p>
+    <p class="km">ផ្នែកពិន្ទុ <select id="wsCol" class="cl-in">${(c.cols||[]).map(x=>`<option value="${x.id}" ${col&&x.id===col.id?'selected':''}>${esc(x.n)} (/${x.max})</option>`).join('')}</select></p>
+    <p class="km" style="margin-bottom:4px">📄 សន្លឹកលំហាត់ដែលយកមកគិត <small class="note">(ជ្រើសច្រើន = យកភាគរយមធ្យម)</small></p>
+    <div class="ws-pick">${L.map(x=>{ const n=new Set(W.results.filter(r=>r.wid===x.id).map(r=>r.sid)).size; return `<label><input type="checkbox" class="wsSel" value="${x.id}" ${x.id===id?'checked':''}> <b>${esc(x.ws.title)}</b> <small>${new Date(x.ts).toLocaleDateString('en-GB')} • ✅ ${n}/${c.students.length}</small></label>`; }).join('')}</div>
+    <p class="km">យក <label><input type="radio" name="wsPick" value="best" checked> ពិន្ទុខ្ពស់បំផុត</label> <label><input type="radio" name="wsPick" value="last"> ពិន្ទុចុងក្រោយ</label></p>
+    <label class="km"><input type="checkbox" id="wsZero"> សិស្សដែលមិនបានធ្វើ = 0 ពិន្ទុ <small class="note">(បើមិនធីក = រំលង មិនប៉ះពិន្ទុរបស់គេ)</small></label>
+    <p class="note">ពិន្ទុប្តូរតាមសមាមាត្រ (ឧ. 8/10 សំណួរ → 8/10 ពិន្ទុ ឬ 40/50) • ពិន្ទុចាស់ក្នុងផ្នែកនោះនឹងត្រូវជំនួស</p>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" onclick="WS.results('${id}')">↩ ត្រឡប់</button><button class="btn teal" onclick="WS.doScores('${c.id}')">✅ ដាក់ចូល</button></div>`); }
+function doScores(cid){ const D=Class.data(), c=D.classes.find(x=>x.id===cid), m=$('#wsM').value, col=c&&c.cols.find(x=>x.id===$('#wsCol').value);
+  const ids=[...document.querySelectorAll('.wsSel:checked')].map(x=>x.value), best=(document.querySelector('input[name=wsPick]:checked')||{}).value!=='last', zero=$('#wsZero').checked;
+  if(!c||!col||!m) return; if(!ids.length) return toast('សូមជ្រើសសន្លឹកលំហាត់យ៉ាងហោចណាស់មួយ');
+  let k=0; c.scores=c.scores||{}; const M=c.scores[m]=c.scores[m]||{};
+  c.students.forEach(s=>{ const ps=[]; ids.forEach(wid=>{ const rs=W.results.filter(r=>r.wid===wid&&r.sid===s.id&&r.t).sort((x,y)=>x.ts-y.ts); if(!rs.length){ if(zero) ps.push(0); return; }
+      const r=best?rs.reduce((b,x)=>x.s/x.t>=b.s/b.t?x:b):rs[rs.length-1]; ps.push(r.s/r.t); });
+    if(!ps.length) return; const R=M[s.id]=M[s.id]||{}; R[col.id]=Math.round(ps.reduce((a,b)=>a+b,0)/ps.length*col.max*10)/10; k++; });
+  if(window.Class&&Class._save) Class._save(); else localStorage.setItem('beginner-studio-class-v1', JSON.stringify(D));
+  closeModal(); toast(`✅ បានដាក់ពិន្ទុ ${k} នាក់ ទៅ «${col.n}» ${m}`); if(window.render) render(); }
 
 /* ---------- student side ---------- */
 function forMe(){ const m=me(); if(!m) return []; return W.list.filter(a=>a.open && a.cls===m.classId).sort((a,b)=>b.ts-a.ts); }
@@ -184,5 +207,5 @@ function viewA(a){
 }
 function wrote(id){ const a=W.list.find(x=>x.id===id), m=me(); W.results.push({id:uid(), wid:id, uid:m.id, sid:m.studentId, name:m.name, s:0, t:total(a.ws), ts:Date.now(), wrote:true}); saveW(); toast('✅ បានប្រាប់គ្រូហើយ'); close(); }
 
-window.WS = { _sp:spD, teacherTab, gen, print, send, toggle, del, results, studentSection, pending, open:openA, close, ans, pick, submit, review, wrote, reload:load, key:WK, data:()=>W };
+window.WS = { toScores, doScores, _sp:spD, teacherTab, gen, print, send, toggle, del, results, studentSection, pending, open:openA, close, ans, pick, submit, review, wrote, reload:load, key:WK, data:()=>W };
 })();
