@@ -151,7 +151,12 @@ const LW={}, LD={};
 function watchLive(cid){ const l=LV(); if(!l||LW[cid]) return; LW[cid]=l.watch(['examlive_'+cid], d=>{ LD[cid]=d||{}; liveRefresh(); }); }
 const STALE=90000;
 function liveRows(cid, sess){ const d=LD[cid]||{}, now=Date.now();
-  return Object.entries(d).map(([uid,v])=>({uid,...v})).filter(v=>v&&v.ts&&now-v.ts<4*3600e3&&(!sess||v.sess===sess)).map(v=>({...v, lost:v.st==='run'&&now-v.ts>STALE})); }
+  return Object.entries(d).map(([uid,v])=>({uid,...v})).filter(v=>v&&v.ts&&(!sess||v.sess===sess)).map(v=>{ const lost=v.st==='run'&&now-v.ts>STALE, fin=v.st!=='run'||lost, ack=fin&&v.ack&&v.ack>=v.ts?v.ack:0;
+    return {...v, lost, fin, ack}; }).filter(v=>v.fin ? !(v.ack&&now-v.ack>ACKH) : now-v.ts<4*3600e3); }
+const ACKH=15000;
+/* 👁 teacher acknowledges a finished / lost / left entry → it disappears 15 s later (for every teacher) */
+function ack(cid, keys){ const l=LV(); if(!l||!keys.length) return; const now=Date.now(), o={}; keys.forEach(k=>{ o[k]={ack:now, ackBy:((window.Auth&&Auth.user())||{}).name||''}; (LD[cid]||{})[k]&&(LD[cid][k].ack=now); });
+  l.merge(['examlive_'+cid], o); liveRefresh(); }
 const runningN = (cid, sess) => liveRows(cid, sess).filter(v=>v.st==='run'&&!v.lost).length;
 let LVF='all';
 function liveBadge(se){ watchLive(se.cls); const n=runningN(se.cls, se.id);
@@ -161,17 +166,18 @@ const mmss = ms => { ms=Math.max(0,ms); const m=Math.floor(ms/60000), s=Math.flo
 function liveHtml(cid){ const c=classes().find(x=>x.id===cid)||{name:'?',students:[]}, R=liveRows(cid), now=Date.now();
   const run=R.filter(v=>v.st==='run'&&!v.lost).sort((a,b)=>a.t0-b.t0), lost=R.filter(v=>v.lost), done=R.filter(v=>v.st==='done').sort((a,b)=>b.ts-a.ts), quit=R.filter(v=>v.st==='quit');
   const stu=sid=>c.students.find(x=>x.id===sid)||{name:'?'}, av=s=>window.Class&&Class._avatar?Class._avatar(s,38):'';
-  const card=(v,cls,right)=>{ const s=stu(v.sid); return `<div class="exl-r ${cls} ${v.kind==='ws'?'ws':''}">${av(s)}<div class="exl-t"><b>${esc(s.name||v.name)}</b><small>${v.kind==='ws'?'📄 '+esc(v.title||'សន្លឹកលំហាត់'):'📝 ប្រឡង Unit '+v.n+' • Version '+v.ver}</small>
+  const card=(v,cls,right)=>{ const s=stu(v.sid), A=v.ack?Math.max(0,Math.ceil((ACKH-(now-v.ack))/1000)):null; return `<div class="exl-r ${cls} ${v.kind==='ws'?'ws':''} ${v.ack?'acked':''}">${v.fin?(v.ack?`<span class="exl-ack done">✓ បានដឹង • លាក់ក្នុង ${A}s</span>`:`<button class="exl-ack" onclick="Exam._ack('${cid}',['${v.uid}'])">👁 បានដឹង</button>`):''}${av(s)}<div class="exl-t"><b>${esc(s.name||v.name)}</b><small>${v.kind==='ws'?'📄 '+esc(v.title||'សន្លឹកលំហាត់'):'📝 ប្រឡង Unit '+v.n+' • Version '+v.ver}</small>
       <div class="exl-bar"><i style="width:${v.tot?v.k/v.tot*100:0}%"></i></div><small>ឆ្លើយ ${v.k}/${v.tot} សំណួរ</small></div><div class="exl-v">${right}</div></div>`; };
   const open=(X.open||[]).filter(se=>se.cls===cid);
   const F=LVF, sh=k=>F==='all'||F===k, tab=(k,cls,n,l)=>`<button class="${cls} ${F===k?'sel':''}" onclick="Exam._lvf('${k}')"><b>${n}</b><small>${l}</small></button>`, W=[...lost,...quit];
-  return `<div class="exl-sum">${tab('all','all',R.length,'📋 ទាំងអស់ (៤ ម៉ោងចុងក្រោយ)')}${tab('run','on',run.length,'🟢 កំពុងធ្វើ')}${tab('done','ok',done.length,'✅ ប្រគល់រួច')}${tab('warn','warn',W.length,'⚠️ ដាច់ / ចាកចេញ')}</div>
+  return `<div class="exl-sum">${tab('all','all',R.length,'📋 ទាំងអស់')}${tab('run','on',run.length,'🟢 កំពុងធ្វើ')}${tab('done','ok',done.length,'✅ ប្រគល់រួច')}${tab('warn','warn',W.length,'⚠️ ដាច់ / ចាកចេញ')}</div>
     ${open.length&&window.Pending?`<div class="row" style="gap:6px;margin:8px 0">${open.map(se=>Pending.btn('ex',se.id).replace('⏳ មិនទាន់','⏳ Unit '+se.n+' '+se.ver+' មិនទាន់')).join('')}</div>`:''}
+    ${(()=>{ const P=[...W,...done].filter(v=>!v.ack); return P.length?`<div class="exl-ackall"><span>🔔 មាន <b>${P.length}</b> នាក់ ប្រគល់ / ដាច់ / ចាកចេញ ដែលគ្រូមិនទាន់បានពិនិត្យ</span><button class="btn sun sm" onclick="Exam._ack('${cid}',${JSON.stringify(P.map(v=>v.uid)).replace(/"/g,"'")})">👁 បានដឹងទាំងអស់ (${P.length})</button></div>`:''; })()}
     ${sh('run')?`<h4>🟢 កំពុងធ្វើ (${run.length})</h4><div class="exl-list">${run.map(v=>card(v,'on',`<b>⏱ ${mmss(now-v.t0)}</b><small>${v.min?'នៅសល់ '+mmss(v.t0+v.min*60000-now):'គ្មានកំណត់'}</small>`)).join('')||'<p class="note">មិនមាននរណាកំពុងប្រឡង ឬធ្វើកិច្ចការទេ</p>'}</div>`:''}
     ${sh('warn')&&W.length?`<h4>⚠️ ដាច់ការភ្ជាប់ ឬចាកចេញ (${W.length})</h4><div class="exl-list">${W.map(v=>card(v,'warn',`<b>${v.st==='quit'?'🚪 ចាកចេញ':'📶 បាត់សញ្ញា'}</b><small>${mmss(now-v.ts)} មុន</small>`)).join('')}</div>`:''}
     ${sh('done')&&done.length?`<h4>✅ ប្រគល់រួច (${done.length})</h4><div class="exl-list">${done.map(v=>card(v,'ok',`<b>${v.pct!=null?v.pct+'%':'✅'}</b><small>${new Date(v.ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})} • ${mmss(v.ts-v.t0)}</small>`)).join('')}</div>`:''}
     ${F!=='all'&&F!=='run'&&!(F==='done'?done.length:W.length)?'<p class="note">✨ គ្មាន</p>':''}
-    <p class="note">💡 ធ្វើបច្ចុប្បន្នភាពភ្លាមៗ (Live) • បង្ហាញទាំងប្រឡង 📝 និងសន្លឹកលំហាត់ 📄 • ចុចលើប្រអប់ខាងលើ ដើម្បីត្រង • «បាត់សញ្ញា» = ទូរស័ព្ទសិស្សមិនបានផ្ញើសញ្ញាលើស ១.៥ នាទី</p>`; }
+    <p class="note">💡 ធ្វើបច្ចុប្បន្នភាពភ្លាមៗ (Live) • បង្ហាញទាំងប្រឡង 📝 និងសន្លឹកលំហាត់ 📄 • ចុចលើប្រអប់ខាងលើ ដើម្បីត្រង • «បាត់សញ្ញា» = ទូរស័ព្ទសិស្សមិនបានផ្ញើសញ្ញាលើស ១.៥ នាទី • អ្នកប្រគល់ / ដាច់ / ចាកចេញ នៅបង្ហាញរហូតដល់គ្រូចុច 👁 បានដឹង (លាក់ក្រោយ ១៥ វិនាទី)</p>`; }
 function liveView(cid){ if(!LV()) return toast('📶 ត្រូវភ្ជាប់ Cloud (អ៊ីនធឺណិត) ដើម្បីមើល Live');
   const cs=classes(); cid=cid||((cs[0]||{}).id); cs.forEach(c=>watchLive(c.id)); LVC=cid;
   modal(`<div class="exl"><div class="exl-h"><h3>🟢 អ្នកកំពុងប្រឡង / ធ្វើកិច្ចការ — Live</h3>${cs.length>1?`<div class="row" style="gap:6px">${cs.map(c=>`<button class="chip ${c.id===cid?'on':''}" onclick="Exam.liveView('${c.id}')">${esc(c.name)} <b class="exl-n" data-lc="${c.id}">${runningN(c.id)||''}</b></button>`).join('')}</div>`:''}</div><div id="exLive">${liveHtml(cid)}</div></div>`);
@@ -548,7 +554,7 @@ const EXAM_CSS = `
 `;
 const st=document.createElement('style'); st.textContent=EXAM_CSS; document.head.appendChild(st);
 
-window.Exam = { liveView, _lvf:k=>{ LVF=k; liveRefresh(); }, _resume:resume, _resumeDrop:resumeDrop, resumeCheck,  _sp:(pid,i,r)=>{ if(!RUN||!RUN._set) return; const cur=+((RUN.ans[pid]||{})[i])||0; RUN._set(pid,i,Math.max(cur,r.best||r.pct||0)); const q=document.querySelector(`#exam .ex-q[data-p="${pid}"][data-i="${i}"]`); if(q) q.classList.add('answered');
+window.Exam = { liveView, _ack:ack, _lvf:k=>{ LVF=k; liveRefresh(); }, _resume:resume, _resumeDrop:resumeDrop, resumeCheck,  _sp:(pid,i,r)=>{ if(!RUN||!RUN._set) return; const cur=+((RUN.ans[pid]||{})[i])||0; RUN._set(pid,i,Math.max(cur,r.best||r.pct||0)); const q=document.querySelector(`#exam .ex-q[data-p="${pid}"][data-i="${i}"]`); if(q) q.classList.add('answered');
     if(r.pass||r.tries>=3){ const m=document.querySelector(`#vc-ex${pid}${i} .vc-mic`); if(m) m.innerHTML=r.pass?'<small>✅ បានរក្សាទុក</small>':'<small>🔒 អស់ឱកាស ៣ ដងហើយ — រក្សាទុកលទ្ធផលល្អបំផុត '+Math.max(cur,r.best||0)+'%</small>'; } }, grammarPool:n=>grammarItems(n,Math.random).map(q=>({q:q.q,qKm:q.qKm,o:q.opts,a:q.a})), studentPage, openSess, openMulti, _openMultiGo:openMultiGo, closeSess, reload:reloadX, build, score, tab, start, begin, quit, print, online, importCodes, doImport, toScores, doScores, csv, clear,
   setting:(k,v)=>{ X.settings[k]=v; saveX(); }, data:()=>X };
 })();
