@@ -146,7 +146,10 @@ const WRK = id => 'bsx-ws:'+((me&&me()||{}).id||'local')+':'+id;
 function wsSnap(){ if(RUN&&RUN.a) try{ localStorage.setItem(WRK(RUN.a.id), JSON.stringify({ans:RUN.ans, at:Date.now()})); }catch(e){} }
 function wsSaved(id){ try{ return JSON.parse(localStorage.getItem(WRK(id))||'null'); }catch(e){ return null; } }
 function shell(inner){ let el=$('#wsRun'); if(!el){ el=document.createElement('div'); el.id='wsRun'; document.body.appendChild(el); } document.body.classList.add('exam-open'); el.innerHTML=inner; el.scrollTop=0; }
-function close(){ const el=$('#wsRun'); if(el) el.remove(); document.body.classList.remove('exam-open'); RUN=null; if(window.render) render(); }
+/* 🟢 live: teachers see who is doing a worksheet (same live board as exams: live/examlive_<classId>) */
+function wsLive(st, extra){ const m=me(), l=window.Cloud&&Cloud.live&&Cloud.live.ok()?Cloud.live:null; if(!m||!l||!RUN||!RUN.a) return;
+  l.merge(['examlive_'+m.classId], {['ws_'+m.id]:{kind:'ws', sid:m.studentId, name:m.name, title:RUN.a.ws.title, wid:RUN.a.id, n:RUN.a.n, t0:RUN.t0||Date.now(), min:0, k:count(), tot:total(RUN.a.ws,!VOK()), st, ts:Date.now(), ...(extra||{})}}); }
+function close(){ if(RUN&&RUN.a&&!RUN.sent&&me()){ clearInterval(RUN.beat); wsLive('quit'); } else if(RUN) clearInterval(RUN.beat); const el=$('#wsRun'); if(el) el.remove(); document.body.classList.remove('exam-open'); RUN=null; if(window.render) render(); }
 async function openA(id){
   if(window.Cloud&&Cloud.refresh){ try{ await Cloud.refresh(WK); }catch(e){} load(); }
   const a=W.list.find(x=>x.id===id); if(!a||!a.open){ toast('🔒 គ្រូបានបិទសន្លឹកនេះហើយ'); if(window.render) render(); return; }
@@ -160,7 +163,7 @@ async function openA(id){
     ${ws.B.length?`<h3>B. ជ្រើសចម្លើយត្រឹមត្រូវ <small>Choose the correct answer</small></h3>${ws.B.map((q,i)=>`<div class="wr-q"><b>${i+1}. ${esc(q.q)}</b>${q.qKm?`<small>${esc(q.qKm)}</small>`:''}<div class="wr-opts">${q.o.map((o,j)=>`<button data-b="${i}" onclick="WS.pick(${i},${j},this)">${letter(j)}. ${esc(o)}</button>`).join('')}</div></div>`).join('')}`:''}
     ${ws.C.length?`<h3>C. សរសេរពាក្យអង់គ្លេស <small>Write the English word</small></h3>${ws.C.map((w,i)=>`<div class="wr-q"><b>${i+1}. ${esc(w[0])}</b><input autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="English…" oninput="WS.ans('C',${i},this.value)"></div>`).join('')}`:''}
     ${(ws.D||[]).length?`<h3>D. 🎤 និយាយ <small>Speaking — ចុច 🎤 ហើយនិយាយ</small></h3>${window.Voice&&Voice.ok()?'':'<p class="note">⚠️ ឧបករណ៍នេះមិនស្គាល់សំឡេង — ផ្នែកនេះមិនរាប់ពិន្ទុទេ (ប្រើ Chrome ឬ Safari ដើម្បីធ្វើផ្នែកនេះ)</p>'}${ws.D.map((d,i)=>`<div class="wr-q"><b>${i+1}. ${DM[d.mode]}</b>${window.Voice?Voice.card('wsD'+i, {...d, noSkip:true, exam:true}, r=>WS._sp(i,r)):''}</div>`).join('')}`:''}
-    <button class="btn teal wr-submit" onclick="WS.submit()">✅ ប្រគល់ ហើយមើលពិន្ទុ</button></div>`); wsRestore();
+    <button class="btn teal wr-submit" onclick="WS.submit()">✅ ប្រគល់ ហើយមើលពិន្ទុ</button></div>`); wsRestore(); RUN.t0=Date.now(); wsLive('run'); RUN.beat=setInterval(()=>{ if(RUN&&document.getElementById('wsRun')&&!RUN.sent) wsLive('run'); }, 15000);
 }
 function wsRestore(){ if(!RUN) return; const r=RUN.ans, body=document.querySelector('#wsRun .wr-body'); if(!body) return; let n=0;
   const sels=body.querySelectorAll('select'); Object.entries(r.A||{}).forEach(([i,v])=>{ if(sels[i]&&v){ sels[i].value=v; n++; } });
@@ -184,6 +187,7 @@ function submit(){ if(window.Auth&&Auth.asStaff&&Auth.asStaff()) return toast('�
   W.results.push({id:uid(), wid:RUN.a.id, uid:m.id, sid:m.studentId, name:m.name, s:g.s, t:g.t, ts:Date.now(), ans:RUN.ans});
   saveW(); try{ localStorage.removeItem(WRK(RUN.a.id)); }catch(e){} if(typeof track==='function') track('worksheet', RUN.a.n+':'+Math.round(g.s/g.t*100));
   if(window.earn&&g.t) earn(`ws:${RUN.a.id}`, Math.min(2000, Math.round(g.s/g.t*10)*200), `សន្លឹកលំហាត់ (${g.s}/${g.t})`);
+  RUN.sent=true; clearInterval(RUN.beat); wsLive('done', {pct:Math.round(g.s/g.t*100), s:g.s, t:g.t});
   showResult(RUN.a, RUN.ans, g);
 }
 function showResult(a, ans, g){
