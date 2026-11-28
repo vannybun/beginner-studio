@@ -2063,3 +2063,4 @@ img.sgpic{height:1.6em;width:auto;max-width:2.6em;object-fit:contain;vertical-al
 .exl-r.acked{opacity:.55;transition:opacity .4s}
 .exl-r .exl-v{margin-top:16px}
 .exl-ackall{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 12px;margin:10px 0;font-family:var(--kh)}
+.at-fine.plus b{color:#15803d}.at-fine.plus{background:#f0fdf4;border-color:#bbf7d0}

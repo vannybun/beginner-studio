@@ -21,8 +21,8 @@ const av = (s,n) => window.Class&&Class._avatar?Class._avatar(s,n):'';
 
 /* ---------- 🧾 sources ---------- */
 const CAT = {word:['🔤','ចេះពាក្យ'], sec:['📖','រៀនចប់ផ្នែក'], ex:['✍️','លំហាត់ក្នុងផ្នែក'], q:['🎯','លំហាត់អនុវត្ត'], lv:['🏁','ឆ្លងកម្រិត'], unit:['🏆','រៀនចប់ Unit'],
-  rich:['💰','លំហាត់និយាយ ១០ ជាន់'], ws:['📄','សន្លឹកលំហាត់'], exam:['📝','ប្រឡង'], bonus:['🎁','រង្វាន់ពីគ្រូ'], grant:['🛡️','Admin បន្ថែម'], fine:['❌','ដកដោយអវត្តមាន'], old:['⏳','មុនពេលកត់ត្រាប្រភព'], other:['🪙','ផ្សេងៗ']};
-const catOfWhy = w => { w=String(w||'');
+  rich:['💰','លំហាត់និយាយ ១០ ជាន់'], ws:['📄','សន្លឹកលំហាត់'], exam:['📝','ប្រឡង'], bonus:['🎁','រង្វាន់ពីគ្រូ'], att:['🙋','មករៀន'], day:['📱','បើកកម្មវិធីរៀនប្រចាំថ្ងៃ'], grant:['🛡️','Admin បន្ថែម'], fine:['❌','ដកដោយអវត្តមាន'], old:['⏳','មុនពេលកត់ត្រាប្រភព'], other:['🪙','ផ្សេងៗ']};
+const catOfWhy = w => { w=String(w||''); if(/បើកកម្មវិធីរៀន/.test(w)) return 'day';
   return /ចេះពាក្យ/.test(w)?'word' : /^រៀនចប់ផ្នែក/.test(w)?'sec' : /^លំហាត់ផ្នែក/.test(w)?'ex' : /^លំហាត់ Unit/.test(w)?'q' : /^ឆ្លងកម្រិត/.test(w)?'lv' : /^រៀនចប់ Unit/.test(w)?'unit' : /ជាន់|ឈ្នះ/.test(w)?'rich' : /^សន្លឹកលំហាត់/.test(w)?'ws' : /ប្រឡង/.test(w)?'exam' : 'other'; };
 /* learning money by source: recorded (M.src) + older entries classified from the history; what the short history can't explain → ⏳ */
 function sources(M){ M=M||{}; const o={...(M.src||{})}, from=M.srcFrom||Infinity; let rec=Object.values(o).reduce((a,b)=>a+b,0);
@@ -33,7 +33,7 @@ const chips = (o, max) => Object.entries(o).filter(([,v])=>v).sort((a,b)=>Math.a
 /* ---------- 👩‍🎓 one student ---------- */
 function stu(c, s){ const u=A().users.find(x=>x.role==='student'&&x.classId===c.id&&x.studentId===s.id), P=u&&J('beginner-studio-v1:'+u.id), M=(P&&P.money)||{};
   const F=window.Class&&Class.fines?Class.fines(c, s.id):{t:0,m:{},log:[],fine:0,bonus:0}, m=mk(), src=sources(M);
-  if(F.bonus) src.bonus=F.bonus; if(F.fine) src.fine=-F.fine;
+  if(F.bonus) src.bonus=F.bonus; if(F.att) src.att=F.att; if(F.fine) src.fine=-F.fine;
   return {s, u, M, F, src, learn:M.t||0, net:(M.t||0)-F.t, mon:((M.m||{})[m]||0)-(F.m[m]||0), log:[...(M.log||[]), ...F.log].sort((a,b)=>b[0]-a[0])}; }
 let SORT='net';
 function classPanel(el, c){ if(!el) return; if(!c){ el.innerHTML='<div class="panel"><p class="note">មិនទាន់មានថ្នាក់</p></div>'; return; }

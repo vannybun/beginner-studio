@@ -654,7 +654,11 @@ const AST = {p:['✅','មក','#16a34a'], l:['⏰','យឺត','#d97706'], e:['
 const dkey = d => { d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dkm = k => { const [y,m,d]=k.split('-'); return `${+d}/${+m}/${y}`; };
 let AT={d:null, m:null};
-function fines(c, sid){ const out={t:0, m:{}, log:[], fine:0, bonus:0}; Object.entries((c&&c.att)||{}).forEach(([d,day])=>{ const r=day&&day[sid]; const f=r?Math.round(+r.f||0):0; if(!f) return;
+/* 🙋 the teacher marks a student present (or late) → +3,000៛ that day (from 28/11/2026) */
+const ATT_R=3000, ATT_FROM='2026-11-28';
+function fines(c, sid){ const out={t:0, m:{}, log:[], fine:0, bonus:0, att:0};
+  Object.entries((c&&c.att)||{}).forEach(([d,day])=>{ const r=day&&day[sid]; if(!r||d<ATT_FROM||(r.st!=='p'&&r.st!=='l')) return;
+    out.t-=ATT_R; out.att+=ATT_R; const mk=d.slice(0,7); out.m[mk]=(out.m[mk]||0)-ATT_R; out.log.push([new Date(d+'T12:00:00').getTime(), ATT_R, '🙋 មករៀន '+dkm(d)]); }); Object.entries((c&&c.att)||{}).forEach(([d,day])=>{ const r=day&&day[sid]; const f=r?Math.round(+r.f||0):0; if(!f) return;
     out.t+=f; out.fine+=f; const mk=d.slice(0,7); out.m[mk]=(out.m[mk]||0)+f; out.log.push([new Date(d+'T12:00:00').getTime(), -f, (r.st==='a'?'❌ អវត្តមានឥតច្បាប់':r.st==='e'?'📝 អវត្តមានមានច្បាប់':'⏰ មកយឺត')+' '+dkm(d)+(r.n?' — '+r.n:'')]); });
   ((c&&c.bonus)||[]).forEach(b=>{ if(b.sid!==sid) return; const a=Math.round(+b.a||0); out.t-=a; out.bonus+=a; const mk=dkey(new Date(b.ts)).slice(0,7); out.m[mk]=(out.m[mk]||0)-a; out.log.push([b.ts, a, '🎁 រង្វាន់ពីគ្រូ'+(b.w?' — '+b.w:'')]); });
   out.log.sort((a,b)=>b[0]-a[0]); return out; }
@@ -665,6 +669,7 @@ function tAttend(c){
   const row=s=>{ const r=day[s.id]||{}, st=r.st||'', f=+r.f||0;
     return `<div class="at-row ${st?'at-'+st:''}"><div class="at-who">${avatar(s,36)}<span><b>${esc(s.name)}</b>${s.latin?`<small>${esc(s.latin)}</small>`:''}</span></div>
       <div class="at-btns">${Object.entries(AST).map(([k,[i,t]])=>`<button class="${st===k?'on':''}" onclick="Class.att('${s.id}','${k}')">${i} ${t}</button>`).join('')}</div>
+      ${(st==='p'||st==='l')&&d>=ATT_FROM?`<div class="at-fine plus"><b>+${ATT_R.toLocaleString('en-US')}៛</b><small>មករៀន</small></div>`:''}
       ${st==='a'?`<div class="at-fine"><b>−${FINE_A.toLocaleString('en-US')}៛</b><small>ដកស្វ័យប្រវត្តិ</small></div>`:''}
       ${st==='e'||st==='l'?`<div class="at-fine ed"><span>ដក:</span>${[0,1000,2000,4000].map(v=>`<button class="${f===v?'on':''}" onclick="Class.attFine('${s.id}',${v})">${v?v.toLocaleString('en-US'):'មិនដក'}</button>`).join('')}<input type="number" min="0" step="500" value="${f||''}" placeholder="ផ្សេង" onchange="Class.attFine('${s.id}',this.value)">៛
         <input class="at-note" value="${esc(r.n||'')}" placeholder="មូលហេតុ (ឈឺ, ធុរៈគ្រួសារ…)" onchange="Class.attNote('${s.id}',this.value)"></div>`:''}</div>`; };
@@ -678,7 +683,7 @@ function tAttend(c){
       <button class="btn teal sm" onclick="Class.attAll()">✅ ដែលនៅសល់ = មក</button>
       ${Object.keys(day).length?`<button class="btn ghost sm" onclick="Class.attClear()">🗑 លុបថ្ងៃនេះ</button>`:''}</div>
     <div class="at-cnt"><span style="--c:#16a34a">✅ មក <b>${cnt.p}</b></span><span style="--c:#d97706">⏰ យឺត <b>${cnt.l}</b></span><span style="--c:#2563eb">📝 មានច្បាប់ <b>${cnt.e}</b></span><span style="--c:#dc2626">❌ ឥតច្បាប់ <b>${cnt.a}</b></span>${cnt.x?`<span style="--c:#94a3b8">⬜ មិនទាន់ស្រង់ <b>${cnt.x}</b></span>`:''}</div>
-    <p class="note">💡 អវត្តមានឥតច្បាប់ ដក <b>4,000៛</b> ពីលុយសិស្សភ្លាម • មានច្បាប់/មកយឺត គ្រូជ្រើសដក ឬមិនដកក៏បាន • ចុចប៊ូតុងដដែលម្តងទៀតដើម្បីលុប</p>
+    <p class="note">💡 ✅ មក / ⏰ យឺត = សិស្សទទួល <b>+3,000៛</b> (ពេលគ្រូបញ្ជាក់) • អវត្តមានឥតច្បាប់ ដក <b>4,000៛</b> ពីលុយសិស្សភ្លាម • មានច្បាប់/មកយឺត គ្រូជ្រើសដក ឬមិនដកក៏បាន • ចុចប៊ូតុងដដែលម្តងទៀតដើម្បីលុប</p>
     <div class="at-list">${c.students.map(row).join('')}</div>
     ${cnt.a+cnt.e?`<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost sm" onclick="Class.attTell()">📣 ជូនដំណឹងទៅសិស្សអវត្តមាន</button></div>`:''}</div>
   <div class="panel at-panel"><div class="at-top"><h3 class="sec" style="margin:0">📊 សរុបវត្តមានប្រចាំខែ</h3><select onchange="Class.attMon(this.value)">${months.map(x=>`<option value="${x}" ${x===m?'selected':''}>${monthName(x)}</option>`).join('')}</select>

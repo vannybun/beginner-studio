@@ -72,16 +72,18 @@ function coinPop(amt, why){ const d=document.createElement('div'); d.className='
   const n=document.querySelectorAll('.coin-pop').length; d.style.top=(80+n*62)+'px'; document.body.appendChild(d); setTimeout(()=>d.remove(),3200); }
 /* 🙋 my attendance fines (from the class data the teacher keeps) */
 function myFines(){ try{ const me=Auth.user(); if(!me||me.role!=='student'||!window.Class) return {t:0,m:{},log:[]}; return Class.fines(mapClass(), me.studentId); }catch(e){ return {t:0,m:{},log:[]}; } }
-function myMoney(){ const M=TLEARN()?wal():(S.money||{}), F=myFines(), mk=dayKey().slice(0,7); return {t:(M.t||0)-F.t, m:((M.m||{})[mk]||0)-(F.m[mk]||0), fine:F.fine||0, bonus:F.bonus||0, log:[...(M.log||[]), ...F.log].sort((a,b)=>b[0]-a[0])}; }
+function myMoney(){ const M=TLEARN()?wal():(S.money||{}), F=myFines(), mk=dayKey().slice(0,7); return {t:(M.t||0)-F.t, m:((M.m||{})[mk]||0)-(F.m[mk]||0), fine:F.fine||0, bonus:F.bonus||0, att:F.att||0, log:[...(M.log||[]), ...F.log].sort((a,b)=>b[0]-a[0])}; }
 const sRIEL = n => (n>0?'+':n<0?'−':'')+RIEL(Math.abs(n||0));
 function walletInfo(){ const W=myMoney();
-  modal(`<div class="wal"><div class="wal-top"><span>💰</span><small>លុយរបស់ខ្ញុំ</small><b class="${W.t<0?'neg':''}">${W.t<0?'−'+RIEL(-W.t):RIEL(W.t)}</b><em>ខែនេះ ${sRIEL(W.m)}</em>${W.fine?`<em class="wal-fine">❌ ដកដោយសារអវត្តមាន −${RIEL(W.fine)}</em>`:''}${W.bonus?`<em class="wal-bonus">🎁 រង្វាន់ពីគ្រូ +${RIEL(W.bonus)}</em>`:''}</div>
+  modal(`<div class="wal"><div class="wal-top"><span>💰</span><small>លុយរបស់ខ្ញុំ</small><b class="${W.t<0?'neg':''}">${W.t<0?'−'+RIEL(-W.t):RIEL(W.t)}</b><em>ខែនេះ ${sRIEL(W.m)}</em>${W.fine?`<em class="wal-fine">❌ ដកដោយសារអវត្តមាន −${RIEL(W.fine)}</em>`:''}${W.bonus?`<em class="wal-bonus">🎁 រង្វាន់ពីគ្រូ +${RIEL(W.bonus)}</em>`:''}${W.att?`<em class="wal-bonus">🙋 មករៀន +${RIEL(W.att)}</em>`:''}</div>
     <h4>🪙 របៀបរកលុយ</h4><div class="wal-how">
       <div><span>📖 រៀនចប់ផ្នែកមួយ</span><b>500៛</b></div>
       <div><span>✍️ លំហាត់ក្នុងផ្នែក (ត្រូវលើកទីមួយ +100៛/សំណួរ) • ធ្វើម្តងទៀតបានផ្កាយច្រើនជាងមុន បន្ថែមលុយ</span><b>200៛+</b></div>
       <div><span>🎯 លំហាត់អនុវត្ត ≥50% (ម្តង/ប្រភេទ/ថ្ងៃ)</span><b>≤1,000៛</b></div>
       <div><span>📄 សន្លឹកលំហាត់ពីគ្រូ</span><b>≤2,000៛</b></div>
       <div><span>📝 ប្រឡងបញ្ចប់មេរៀន</span><b>≤3,000៛</b></div>
+      <div><span>📱 បើកកម្មវិធីរៀន (ម្តង/ថ្ងៃ)</span><b>3,000៛</b></div>
+      <div><span>🙋 មករៀន (គ្រូបញ្ជាក់វត្តមាន)</span><b>3,000៛</b></div>
       <div><span>🔤 ចុចបញ្ជាក់ថាចេះពាក្យ (ម្តង/ពាក្យ)</span><b>300៛</b></div>
       <div><span>🏁 ឆ្លងកម្រិត (≥80%) — តាមភាគរយ • ប្រឡងម្តងទៀតបានលើសមុន បន្ថែមលុយដែលនៅខ្វះ</span><b>≤5,000៛</b></div>
       <div><span>🏆 រៀនចប់ Unit មួយ</span><b>10,000៛</b></div>
@@ -218,6 +220,7 @@ function setMode(m){
 }
 function render(){
   if(!ROLE_NOW) return;
+  try{ if(ROLE_NOW==='student' && dayKey()>='2026-11-28') earn(`day:${dayKey()}`, 3000, '📱 បើកកម្មវិធីរៀនថ្ងៃនេះ'); }catch(e){}
   try{ if(ROLE_NOW==='student'){ const n=payKnown(true); if(n) setTimeout(()=>coinPop(n*WORD_R, `🔤 ចេះពាក្យ ${n} ពាក្យ`),400); } }catch(e){}
   if(ROLE_NOW==='student' && (view.name==='class'||view.name==='admin')) view.name='home';
   if(ROLE_NOW!=='admin' && view.name==='admin') view.name='home';
