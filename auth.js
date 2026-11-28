@@ -237,7 +237,8 @@ function menu(){
 function launcher(){
   const u=user(), CL=window.Class, V=(CL&&CL.data?CL.data().classes:[]).filter(c=>canSeeClass(c)), cur=CL&&CL._cur&&CL._cur(), teach=document.body.classList.contains('teach');
   const tile=(ic,t,js,cls)=>`<button class="lx-t ${cls||''}" onclick="${js}"><span>${ic}</span><b>${t}</b></button>`;
-  const tabs=(CL&&CL.TABS||[]).map(([k,l])=>{ const i=l.indexOf(' '); return tile(l.slice(0,i), ({unlock:'បើកមេរៀន',track:'តាមដាន',accounts:'គណនីសិស្ស',results:'លទ្ធផលខែ'})[k]||l.slice(i+1), `Auth._lxGo('${k}')`, k==='attend'||k==='track'?'hot':''); }).join('');
+  const T1=([k,l])=>{ const i=l.indexOf(' '); return tile(l.slice(0,i), ({unlock:'បើកមេរៀន',track:'វឌ្ឍនភាព',accounts:'គណនីសិស្ស',results:'លទ្ធផលខែ',students:'បញ្ជីសិស្ស'})[k]||l.slice(i+1), `Auth._lxGo('${k}')`, k==='attend'||k==='online'?'hot':''); };
+  const tabs=CL&&CL.TGROUPS ? CL.TGROUPS.map(g=>`<div class="lx-gh">${g[1]} ${g[2]}</div><div class="lx-grid">${g[4].map(T1).join('')}</div>`).join('') : `<div class="lx-grid">${(CL&&CL.TABS||[]).map(T1).join('')}</div>`;
   modal(`<div class="lx">
     <div class="lx-head">${avatarFor(u,64)}<div class="lx-who"><h3>${esc(u.name)}</h3><div><span class="au-badge" style="background:${ROLE[u.role].c}">${ROLE[u.role].i} ${ROLE[u.role].km}</span>${u.username?` <span class="note">@${esc(u.username)}</span>`:''}</div>${u.phone?`<small>📞 ${esc(u.phone)}</small>`:''}</div>
       <button class="btn ghost sm" onclick="Auth.editStaff()">✏️ កែព័ត៌មាន</button></div>
@@ -245,7 +246,7 @@ function launcher(){
     <div class="lx-mode"><button class="${teach?'':'on'}" onclick="closeModal();setMode('learn')">🎓 មើលជាសិស្ស</button><button class="${teach?'on':''}" onclick="closeModal();setMode('teach')">👩‍🏫 បង្រៀន / គ្រប់គ្រង</button></div>
     ${window.Course&&Course.menu&&window.COURSE?`<button class="lx-book" onclick="closeModal();Course.menu()"><span>${COURSE.icon}</span><div><small>📚 សៀវភៅកំពុងប្រើ</small><b>${esc(COURSE.name)}</b></div><em>ប្តូរសៀវភៅ ▾</em></button>`:''}
     <div class="lx-sec"><h4>👥 ថ្នាក់រៀន</h4>${V.length?`<select class="cl-sel" onchange="Class._setCur(this.value);Auth.menu()">${V.map(c=>`<option value="${c.id}" ${cur&&c.id===cur.id?'selected':''}>${esc(c.name)} (${c.students.length})</option>`).join('')}</select>`:''}</div>
-    <div class="lx-grid">${tabs}</div>
+    ${tabs}
     <div class="lx-sec"><h4>🧰 ឧបករណ៍បង្រៀន</h4></div>
     <div class="lx-grid">
       ${tile('🏠','ទំព័រដើម',"closeModal();go('home')")}

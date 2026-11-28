@@ -102,10 +102,24 @@ function resizePhoto(file, cb){
 }
 
 /* ---------- main render ---------- */
-const TABS = [['students','👩‍🎓 សិស្ស'],['online','🟢 កំពុងរៀន'],['track','📊 តាមដានសិស្ស'],['scores','✏️ ដាក់ពិន្ទុ'],['results','🏅 លទ្ធផលប្រចាំខែ'],['year','📈 សរុបឆ្នាំ'],['attend','🙋 វត្តមាន'],['groups','👥 បង្កើតក្រុម'],['timer','⏱ នាឡិកា'],['rank','🏆 ចំណាត់ថ្នាក់'],['reward','🎁 រង្វាន់'],['money','💰 លុយសិស្ស'],['pending','⏳ មិនទាន់ប្រឡង'],['cert','🏅 ប័ណ្ណសរសើរ'],['notify','📣 ជូនដំណឹង'],['chat','💬 ឆាតសិស្ស'],['unlock','🔓 បើក/កាលវិភាគមេរៀន'],['accounts','🔑 គណនីសិស្ស']];
+/* 🗂 tabs grouped by purpose: pick a group, then a page inside it */
+const TGROUPS = [
+  ['people','👩‍🎓','សិស្ស','បញ្ជី គណនី ក្រុម', [['students','👩‍🎓 បញ្ជីសិស្ស'],['accounts','🔑 គណនីសិស្ស'],['groups','👥 បង្កើតក្រុម']]],
+  ['watch','📡','តាមដាន','កំពុងរៀន វត្តមាន វឌ្ឍនភាព', [['online','🟢 កំពុងរៀន'],['attend','🙋 វត្តមាន'],['track','📊 វឌ្ឍនភាព'],['pending','⏳ មិនទាន់ធ្វើ']]],
+  ['marks','📝','ពិន្ទុ','ដាក់ពិន្ទុ លទ្ធផល ចំណាត់ថ្នាក់', [['scores','✏️ ដាក់ពិន្ទុ'],['results','🏅 លទ្ធផលប្រចាំខែ'],['year','📈 សរុបឆ្នាំ'],['rank','🏆 ចំណាត់ថ្នាក់']]],
+  ['award','🎁','លើកទឹកចិត្ត','រង្វាន់ ប័ណ្ណ លុយ', [['reward','🎁 រង្វាន់'],['cert','🏅 ប័ណ្ណសរសើរ'],['money','💰 លុយសិស្ស']]],
+  ['talk','💬','ទំនាក់ទំនង','ជូនដំណឹង ឆាត', [['notify','📣 ជូនដំណឹង'],['chat','💬 ឆាតសិស្ស']]],
+  ['tools','🛠','មេរៀន & ឧបករណ៍','បើកមេរៀន នាឡិកា', [['unlock','🔓 បើក/កាលវិភាគមេរៀន'],['timer','⏱ នាឡិកា']]]
+];
+const TABS = TGROUPS.flatMap(g=>g[4]);
+const grpOf = t => TGROUPS.find(g=>g[4].some(x=>x[0]===t))||TGROUPS[0];
+const TLAST = {};
+function tabsHtml(){ const G=grpOf(tab); TLAST[G[0]]=tab;
+  return `<div class="cl-nav"><div class="cl-grp">${TGROUPS.map(g=>`<button class="${g===G?'on':''}" onclick="Class.render('${g===G?tab:(TLAST[g[0]]||g[4][0][0])}')"><span>${g[1]}</span><b>${g[2]}</b><small>${g[3]}</small></button>`).join('')}</div>
+    ${G[4].length>1?`<div class="cl-sub">${G[4].map(x=>`<button class="${x[0]===tab?'on':''}" onclick="Class.render('${x[0]}')">${x[1]}</button>`).join('')}</div>`:''}</div>`; }
 let tab='students';
 function render(t){ reloadC(); applyProfiles();
-  if(t) tab=t;
+  if(t && TABS.some(x=>x[0]===t)) tab=t;
   setUnitColors(3);
   let c=cls();
   const head = `
@@ -127,8 +141,8 @@ function render(t){ reloadC(); applyProfiles();
       :`<div class="panel cl-empty"><div style="font-size:70px" class="float">🏫</div><h3 class="km">អ្នកមិនទាន់មានថ្នាក់ទទួលបន្ទុកទេ</h3><p class="km">មានតែ <b>Admin</b> ទេដែលអាចបង្កើតថ្នាក់ ហើយចាត់ឱ្យគ្រូ — សូមទាក់ទង Admin ដើម្បីបង្កើតថ្នាក់ជូនអ្នក</p></div>`);
     return;
   }
-  $('#main').innerHTML = head + `<div class="tabs">${TABS.map(x=>`<button class="${x[0]===tab?'on':''}" onclick="Class.render('${x[0]}')">${x[1]}</button>`).join('')}</div><div id="clTab"></div>`;
-  { const on=document.querySelector('#main .tabs .on'); if(on&&on.parentElement.scrollWidth>on.parentElement.clientWidth) on.parentElement.scrollLeft=on.offsetLeft-on.parentElement.clientWidth/2+on.offsetWidth/2; }
+  $('#main').innerHTML = head + tabsHtml() + `<div id="clTab"></div>`;
+  document.querySelectorAll('#main .cl-grp .on, #main .cl-sub .on').forEach(on=>{ const p=on.parentElement; if(p.scrollWidth>p.clientWidth) p.scrollLeft=on.offsetLeft-p.clientWidth/2+on.offsetWidth/2; });
   ({students:tStudents, scores:tScores, results:tResults, year:tYear, groups:tGroups, timer:tTimer, track:c=>Track.tab(c), unlock:tUnlock, attend:tAttend, reward:tReward, money:c=>{ if(window.Money) Money.classPanel($('#clTab'), c); }, pending:c=>{ if(window.Pending) Pending.tab($('#clTab'), c); }, online:c=>{ if(window.Online) Online.tab($('#clTab'), c); }, cert:c=>{ if(window.Cert) Cert.tab($('#clTab'),c); }, notify:c=>{ if(window.Notify) Notify.teacherTab($('#clTab'), c); }, chat:c=>{ if(window.Chat) Chat.teacherTab($('#clTab'), c); }, rank:c=>{ Rank._target(()=>Class.render('rank')); Rank.page($('#clTab'), c, {staff:true, head:false}); }, accounts:c=>{ $('#clTab').innerHTML=Auth.accountsPanel(c); }})[tab](c);
 }
 
@@ -950,7 +964,7 @@ function bkOpen(id){ const c=cls(); if(!c || !bOf(c).includes(id)) return; const
 function setBook(id){ if(!isAdm()) return toast('⛔ មានតែ Admin ទេដែលអាចកំណត់សៀវភៅរបស់ថ្នាក់'); bkPrim(id); }
 function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]=!c.share[k]; saveC(); toast(c.share[k]?'👁 សិស្សអាចមើលបានហើយ':'🔒 បានបិទមិនឱ្យសិស្សមើល'); }
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
-window.Class = { _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
+window.Class = { _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
   setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
