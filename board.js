@@ -5,6 +5,8 @@
 //  • ផ្ទៃ៖ ស • ក្ដារខៀន • បន្ទាត់សរសេរ ៤ (អក្សរចូលបន្ទាត់ដោយស្វ័យប្រវត្តិ) • ក្រឡា
 //  • ◌ អក្សរចំណុចសម្រាប់សិស្សគូសតាម • ច្រើនទំព័រ • Remote/PageDown ប្ដូរទំព័រ
 //  • ✋ ជ្រើសអក្សរ ឬការសរសេរ → អូសដើម្បីផ្លាស់ទី • អូសចំណុចជ្រុង ឬច្បិចម្រាមដៃពីរ ដើម្បីពង្រីក/បង្រួម
+//  • 💾 រក្សាទុកដោយស្វ័យប្រវត្តិ (IndexedDB ក្នុងម៉ាស៊ីននេះ) • 📂 បើកក្ដារចាស់ៗវិញ • ⬇⬆ ឯកសារ .board.json
+//  • 🖼 ដាក់រូបភាព (ប៊ូតុង • Ctrl+V • អូសទម្លាក់) → ផ្លាស់ទី/ពង្រីកបាន
 //  • ផ្លូវកាត់៖ V ជ្រើស  P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
 // =====================================================================
 (function(){
@@ -17,11 +19,11 @@ const TOOLS = [['sel','✋','ជ្រើស (V)'],['pen','✏️','ប៊ិច
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dark = bg => bg==='black';
 
-// pages stay in memory while the website is open (close ✕ → open again = same board)
+// the board is saved by itself on this device and opens again next time (see 💾 below)
 const pages = [newPage('white')];
 let pi = 0;
 const st = {tool:'pen', color:'#111827', wi:1, size:64, trace:false, bold:false};
-let el=null, area, cBg, cInk, cLive, xBg, xInk, xLive, ro=null, dpr=1, Wd=0, Ht=0;
+let el=null, area, cBg, cImg, cInk, cLive, xBg, xImg, xInk, xLive, ro=null, dpr=1, Wd=0, Ht=0;
 let draw=null, drag=null, ed=null;
 const scratch = document.createElement('canvas').getContext('2d');
 
@@ -54,7 +56,8 @@ function open(){
   document.body.classList.add('wb-open');
   el.innerHTML = `
   <div class="wb-top">
-    <b class="wb-ttl">🖊 ក្ដារខៀន</b>
+    <b class="wb-ttl">🖊</b><button class="wb-name" onclick="Board.rename()" title="ប្ដូរឈ្មោះក្ដារ"><span id="wbName">ក្ដារថ្មី</span> ✏️</button><span class="wb-save" id="wbSave"></span>
+    <button class="wb-ic" onclick="Board.panel()" title="ក្ដារដែលបានរក្សាទុក • ក្ដារថ្មី">📂<span>ក្ដាររបស់ខ្ញុំ</span></button>
     <div class="wb-pages"><button onclick="Board.page(-1)" title="ទំព័រមុន (PageUp)">◀</button><span id="wbPg"></span><button onclick="Board.page(1)" title="ទំព័របន្ទាប់ (PageDown)">▶</button><button onclick="Board.addPage()" title="បន្ថែមទំព័រ">➕</button></div>
     <div class="wb-sp"></div>
     <div class="wb-bgs">${BGS.map(b=>`<button data-bg="${b[0]}" onclick="Board.bg('${b[0]}')" title="${b[2]}">${b[1]}<span>${b[2]}</span></button>`).join('')}</div>
@@ -62,27 +65,31 @@ function open(){
     <button class="wb-ic" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})" title="ពេញអេក្រង់">⛶</button>
     <button class="wb-ic wb-x" onclick="Board.close()" title="បិទ (Esc)">✕</button>
   </div>
-  <div class="wb-area" id="wbArea"><canvas id="wbBg"></canvas><canvas id="wbInk"></canvas><canvas id="wbLive"></canvas><div class="wb-selbar" id="wbSel"><button onclick="Board.editSel()" class="wb-sel-ed" title="កែអក្សរ">✏️ កែ</button><button onclick="Board.scaleSel(1.25)" title="ពង្រីក (+)">➕</button><button onclick="Board.scaleSel(0.8)" title="បង្រួម (−)">➖</button><button onclick="Board.delSel()" title="លុប (Delete)">🗑</button></div></div>
+  <div class="wb-area" id="wbArea"><canvas id="wbBg"></canvas><canvas id="wbImg"></canvas><canvas id="wbInk"></canvas><canvas id="wbLive"></canvas><div class="wb-selbar" id="wbSel"><button onclick="Board.editSel()" class="wb-sel-ed" title="កែអក្សរ">✏️ កែ</button><button onclick="Board.scaleSel(1.25)" title="ពង្រីក (+)">➕</button><button onclick="Board.scaleSel(0.8)" title="បង្រួម (−)">➖</button><button onclick="Board.delSel()" title="លុប (Delete)">🗑</button></div></div>
   <div class="wb-bar" id="wbBar"></div>`;
-  area=el.querySelector('#wbArea'); cBg=el.querySelector('#wbBg'); cInk=el.querySelector('#wbInk'); cLive=el.querySelector('#wbLive');
-  xBg=cBg.getContext('2d'); xInk=cInk.getContext('2d'); xLive=cLive.getContext('2d');
+  area=el.querySelector('#wbArea'); cBg=el.querySelector('#wbBg'); cImg=el.querySelector('#wbImg'); cInk=el.querySelector('#wbInk'); cLive=el.querySelector('#wbLive');
+  xBg=cBg.getContext('2d'); xImg=cImg.getContext('2d'); xInk=cInk.getContext('2d'); xLive=cLive.getContext('2d');
   cLive.addEventListener('pointerdown', down); cLive.addEventListener('pointermove', move);
   cLive.addEventListener('pointerup', up); cLive.addEventListener('pointercancel', up);
   el.addEventListener('keydown', e=>e.stopPropagation());
   const keepFocus = e=>{ if(ed && !e.target.closest('.wb-pick')) e.preventDefault(); };   // toolbar clicks don't steal focus from the text box
   el.querySelector('#wbBar').addEventListener('pointerdown', keepFocus); el.querySelector('#wbBar').addEventListener('mousedown', keepFocus);   // typing in the board never reaches slides / games shortcuts
+  area.addEventListener('dragover', e=>{ if([...(e.dataTransfer.types||[])].includes('Files')){ e.preventDefault(); area.classList.add('drop'); } });
+  area.addEventListener('dragleave', ()=>area.classList.remove('drop'));
+  area.addEventListener('drop', e=>{ e.preventDefault(); area.classList.remove('drop'); addImages(e.dataTransfer.files); });
   ro = new ResizeObserver(size); ro.observe(area);
   bar(); size();
   const f = document.fonts ? Promise.all(['400','700'].map(w=>document.fonts.load(`${w} 64px Andika`,'Aa'))) : Promise.resolve();
   f.catch(()=>{}).then(()=>{ for(const k in MC) delete MC[k]; renderBg(); render(); });
+  loadLast(); setStatus('');
 }
-function close(){ commitEdit(); if(!el) return; ro&&ro.disconnect(); el.remove(); el=null; draw=drag=null; sel=null; act=null; T=null; ptrs.clear(); document.body.classList.remove('wb-open'); }
+function close(){ commitEdit(); if(!el) return; deselect(); saveNow(); panelClose(); ro&&ro.disconnect(); el.remove(); el=null; draw=drag=null; sel=null; act=null; T=null; ptrs.clear(); document.body.classList.remove('wb-open'); }
 const isOpen = () => !!el;
 
 function size(){
   if(!el) return; const r=area.getBoundingClientRect(); dpr=window.devicePixelRatio||1;
   Wd=Math.max(1,Math.round(r.width)); Ht=Math.max(1,Math.round(r.height));
-  [cBg,cInk,cLive].forEach(c=>{ c.width=Wd*dpr; c.height=Ht*dpr; c.style.width=Wd+'px'; c.style.height=Ht+'px'; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); });
+  [cBg,cImg,cInk,cLive].forEach(c=>{ c.width=Wd*dpr; c.height=Ht*dpr; c.style.width=Wd+'px'; c.style.height=Ht+'px'; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); });
   renderBg(); render();
 }
 
@@ -93,7 +100,7 @@ function bar(){
   el.querySelector('#wbPg').textContent = `ទំព័រ ${pi+1} / ${pages.length}`;
   el.querySelectorAll('.wb-bgs button').forEach(b=>b.classList.toggle('on', b.dataset.bg===p.bg));
   el.querySelector('#wbBar').innerHTML = `
-    <div class="wb-g">${TOOLS.map(t=>`<button class="wb-b${st.tool===t[0]?' on':''}" onclick="Board.tool('${t[0]}')" title="${t[2]}">${t[1]}<span>${t[2].replace(/ \(.\)/,'')}</span></button>`).join('')}</div>
+    <div class="wb-g">${TOOLS.map(t=>`<button class="wb-b${st.tool===t[0]?' on':''}" onclick="Board.tool('${t[0]}')" title="${t[2]}">${t[1]}<span>${t[2].replace(/ \(.\)/,'')}</span></button>`).join('')}<button class="wb-b" onclick="Board.image()" title="ដាក់រូបភាព (ឬ Ctrl+V / អូសរូបមកទម្លាក់)">🖼<span>រូបភាព</span></button></div>
     <div class="wb-g wb-cols">${cols.map(c=>`<button class="wb-c${st.color===c?' on':''}" style="--c:${c}" onclick="Board.color('${c}')" title="${c}"></button>`).join('')}
       <label class="wb-c wb-pick${cols.includes(st.color)?'':' on'}" title="ពណ៌ផ្សេងទៀត" style="--c:${st.color}"><input type="color" value="${st.color}" oninput="Board.color(this.value,1)"></label></div>
     <div class="wb-g wb-ws">${WIDTHS.map((w,i)=>`<button class="wb-w${st.wi===i?' on':''}" onclick="Board.width(${i})" title="កម្រាស់"><i style="width:${w+3}px;height:${w+3}px"></i></button>`).join('')}</div>
@@ -101,6 +108,7 @@ function bar(){
       <button class="wb-s wb-bold${st.bold?' on':''}" onclick="Board.bold()" title="អក្សរដិត">B</button>
       <button class="wb-s wb-trace${st.trace?' on':''}" onclick="Board.trace()" title="អក្សរចំណុច សម្រាប់សិស្សគូសតាម">◌Aa</button></div>
     <div class="wb-g"><button class="wb-b" onclick="Board.undo()" title="ថយក្រោយ (Ctrl+Z)" ${p.ops.length?'':'disabled'}>↶</button><button class="wb-b" onclick="Board.redo()" title="ធ្វើវិញ (Ctrl+Y)" ${p.redo.length?'':'disabled'}>↷</button><button class="wb-b" onclick="Board.clear()" title="លុបទាំងអស់ (ថយក្រោយវិញបាន)">🗑</button></div>`;
+  changed();
 }
 function setTool(t){ commitEdit(); deselect(); st.tool=t; bar(); }
 function setColor(c, fromPicker){ st.color=c; if(sel){ modSel(o=>{ o.c=c; }); } if(ed){ ed.ta.style.color=c; ed.o.c=c; } if(fromPicker){ const l=el&&el.querySelector('.wb-pick'); l&&l.style.setProperty('--c',c); el.querySelectorAll('.wb-c').forEach(b=>b.classList.toggle('on', b.classList.contains('wb-pick'))); } else bar(); }
@@ -160,10 +168,10 @@ function drawText(x,o){
   const m=met(o.s,o.b); o._bb=[o.x-6, o.y-m.asc-8, o.x+w+6, o.y+(L.length-1)*lh+m.de+8];
 }
 function render(){
-  if(!el) return; xInk.clearRect(0,0,Wd,Ht);
-  for(const o of pg().ops){ if(o.t==='clear'){ xInk.clearRect(0,0,Wd,Ht); continue; }
+  if(!el) return; xInk.clearRect(0,0,Wd,Ht); xImg.clearRect(0,0,Wd,Ht);
+  for(const o of pg().ops){ if(o.t==='clear'){ xInk.clearRect(0,0,Wd,Ht); xImg.clearRect(0,0,Wd,Ht); continue; }
     const d = (T && sel && sel.set.has(o)) ? xf(o) : o;
-    if(d.t==='s') drawStroke(xInk,d); else if(d.t==='x' && !(ed && (ed.o===o || ed.old===o))) drawText(xInk,d); }
+    if(d.t==='img') drawImg(xImg,d); else if(d.t==='s') drawStroke(xInk,d); else if(d.t==='x' && !(ed && (ed.o===o || ed.old===o))) drawText(xInk,d); }
   drawSel();
 }
 function push(o){ const p=pg(); p.ops.push(o); p.redo=[]; render(); bar(); }
@@ -180,15 +188,17 @@ const r1 = v => Math.round(v*10)/10;
 function xf(o){ const n=Object.assign({},o); delete n._bb; delete n.rep; delete n.at;
   if(o.t==='s'){ n.p=o.p.map(q=>xfP(q[0],q[1]).map(r1)); n.w=Math.max(1,r1(o.w*T.k)); }
   else if(o.t==='x'){ const q=xfP(o.x,o.y); n.x=Math.round(q[0]); n.y=Math.round(q[1]); n.s=Math.max(8,r1(o.s*T.k)); }
+  else if(o.t==='img'){ const q=xfP(o.x,o.y); n.x=Math.round(q[0]); n.y=Math.round(q[1]); n.w=Math.max(8,Math.round(o.w*T.k)); n.h=Math.max(8,Math.round(o.h*T.k)); }
   return n; }
 const live = () => { const ops=pg().ops; let i=ops.length; while(i>0 && ops[i-1].t!=='clear') i--; return ops.slice(i); };
-const pickable = o => (o.t==='x' && o.txt) || (o.t==='s' && o.k!=='eraser');
+const pickable = o => (o.t==='x' && o.txt) || (o.t==='s' && o.k!=='eraser') || o.t==='img';
 function hitText(x,y){ const L=live(); for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(o.t==='x'&&o.txt&&o._bb&&x>=o._bb[0]&&x<=o._bb[2]&&y>=o._bb[1]&&y<=o._bb[3]) return o; } return null; }
 function segD(px,py,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1], l=dx*dx+dy*dy; let t=l?((px-a[0])*dx+(py-a[1])*dy)/l:0; t=Math.max(0,Math.min(1,t)); return Math.hypot(px-a[0]-t*dx, py-a[1]-t*dy); }
 function hitAny(x,y){ const L=live();
   for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(!pickable(o)||!o._bb) continue; const b=o._bb; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue;
-    if(o.t==='x') return o; const r=o.w/2+10; if(o.p.length===1 && Math.hypot(x-o.p[0][0],y-o.p[0][1])<=r) return o;
-    for(let j=1;j<o.p.length;j++) if(segD(x,y,o.p[j-1],o.p[j])<=r) return o; }
+    if(o.t==='x') return o; if(o.t==='img') continue; const r=o.w/2+10; if(o.p.length===1 && Math.hypot(x-o.p[0][0],y-o.p[0][1])<=r) return o;
+    if(o.t==='img') continue; for(let j=1;j<o.p.length;j++) if(segD(x,y,o.p[j-1],o.p[j])<=r) return o; }
+  for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(o.t==='img'&&o._bb&&x>=o._bb[0]&&x<=o._bb[2]&&y>=o._bb[1]&&y<=o._bb[3]) return o; }   // pictures lie under the ink
   return null; }
 function select(list){ sel = list.length ? {ops:list, set:new Set(list)} : null; bar(); drawSel(); }
 function deselect(){ if(!sel && !act) return; sel=null; T=null; if(act && act.m!=='band') act=null; if(el){ render(); bar(); } }
@@ -307,11 +317,125 @@ function commitEdit(){
 /* ---------- save ---------- */
 function png(){
   commitEdit(); const c=document.createElement('canvas'); c.width=Wd*dpr; c.height=Ht*dpr; const x=c.getContext('2d');
-  x.drawImage(cBg,0,0); x.drawImage(cInk,0,0);
+  x.drawImage(cBg,0,0); x.drawImage(cImg,0,0); x.drawImage(cInk,0,0);
   const a=document.createElement('a'); const d=new Date(), z=n=>String(n).padStart(2,'0');
   a.download=`whiteboard-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}-p${pi+1}.png`;
   a.href=c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
 }
+
+/* ---------- 🖼 pictures ---------- */
+const IMGS = new Map();   // src → <img>
+function drawImg(x,o){
+  let im=IMGS.get(o.src);
+  if(!im){ im=new Image(); im.onload=()=>render(); im.src=o.src; IMGS.set(o.src,im); }
+  if(im.complete && im.naturalWidth) x.drawImage(im,o.x,o.y,o.w,o.h);
+  else { x.save(); x.fillStyle='rgba(148,163,184,.25)'; x.fillRect(o.x,o.y,o.w,o.h); x.restore(); }
+  o._bb=[o.x,o.y,o.x+o.w,o.y+o.h];
+}
+function readImage(file){
+  return new Promise(res=>{
+    const fr=new FileReader(); fr.onerror=()=>res(null);
+    fr.onload=()=>{ const im=new Image(); im.onerror=()=>res(null);
+      im.onload=()=>{ const M=1600, k=Math.min(1, M/Math.max(im.naturalWidth,im.naturalHeight));
+        const w=Math.max(1,Math.round(im.naturalWidth*k)), h=Math.max(1,Math.round(im.naturalHeight*k));
+        if(k===1 && fr.result.length<600000) return res({src:fr.result, w, h});
+        const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(im,0,0,w,h);
+        const png=/png|gif|svg|webp/.test(file.type); res({src:c.toDataURL(png?'image/png':'image/jpeg', .88), w, h}); };
+      im.src=fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+async function addImages(files){
+  files=[...(files||[])].filter(f=>/^image\//.test(f.type)); if(!files.length||!el) return;
+  commitEdit(); deselect(); const added=[];
+  for(let i=0;i<files.length;i++){
+    const r=await readImage(files[i]); if(!r) continue;
+    const k=Math.min(1, Wd*.6/r.w, Ht*.6/r.h), w=Math.round(r.w*k), h=Math.round(r.h*k);
+    const o={t:'img', src:r.src, x:Math.round((Wd-w)/2+i*24), y:Math.round((Ht-h)/2+i*24), w, h};
+    const p=pg(); p.ops.push(o); p.redo=[]; added.push(o);
+  }
+  if(!added.length){ typeof toast==='function'&&toast('⚠️ មិនអាចបើករូបភាពនេះបានទេ'); return; }
+  st.tool='sel'; render(); select(added);
+  typeof toast==='function'&&toast('🖼 បានបន្ថែមរូបភាព — អូសដើម្បីផ្លាស់ទី • អូសជ្រុង ⤡ ដើម្បីពង្រីក/បង្រួម');
+}
+function pickImages(){ const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.multiple=true; i.onchange=()=>addImages(i.files); i.click(); }
+
+/* ---------- 💾 saved boards (IndexedDB on this device — kept for another day) ---------- */
+let boardId=null, boardName='', lastSig='', saveT=null, loaded=false;
+const DBN='beginner-board', ST='boards';
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(DBN,1); r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains(ST)) d.createObjectStore(ST,{keyPath:'id'}); if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta'); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function tx(store, mode, fn){ const d=await idb(); return new Promise((res,rej)=>{ const t=d.transaction(store,mode), s=t.objectStore(store); let out; const r=fn(s); if(r) r.onsuccess=()=>{ out=r.result; }; t.oncomplete=()=>{ d.close(); res(out); }; t.onerror=()=>{ d.close(); rej(t.error); }; }); }
+const dbGet = id => tx(ST,'readonly',s=>s.get(id));
+const dbAll = () => tx(ST,'readonly',s=>s.getAll());
+const dbPut = v => tx(ST,'readwrite',s=>s.put(v));
+const dbDel = id => tx(ST,'readwrite',s=>s.delete(id));
+const metaGet = k => tx('meta','readonly',s=>s.get(k));
+const metaSet = (k,v) => tx('meta','readwrite',s=>s.put(v,k));
+const today = () => { const d=new Date(); return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+const clean = o => { const n={}; for(const k in o) if(k[0]!=='_' && k!=='rep' && k!=='at') n[k]=o[k]; return n; };
+// only what is visible is kept: everything after the last 🗑, without undo history
+function compact(p){ let i=p.ops.length; while(i>0 && p.ops[i-1].t!=='clear') i--; return {bg:p.bg, line:p.line, ops:p.ops.slice(i).filter(o=>o.t==='s'||o.t==='img'||(o.t==='x'&&o.txt)).map(clean)}; }
+const sig = () => boardName+'|'+pages.map(p=>p.bg+p.line+':'+p.ops.length+':'+p.redo.length).join(',');
+const empty = () => pages.every(p=>!compact(p).ops.length);
+function thumb(){
+  try{ const c=document.createElement('canvas'), k=260/Wd; c.width=260; c.height=Math.max(1,Math.round(Ht*k)); const x=c.getContext('2d');
+    [cBg,cImg,cInk].forEach(s=>x.drawImage(s,0,0,c.width,c.height)); return c.toDataURL('image/jpeg',.7); }catch(e){ return ''; }
+}
+function changed(){ if(!loaded) return; const s=sig(); if(s===lastSig) return; clearTimeout(saveT); saveT=setTimeout(saveNow,1200); }
+async function saveNow(){
+  clearTimeout(saveT); saveT=null; if(!loaded) return; const s=sig(); if(s===lastSig && boardId) return;
+  if(!boardId && empty()) return;                                   // nothing written yet → nothing to keep
+  if(!boardId){ boardId='b'+Date.now().toString(36); if(!boardName) boardName='ក្ដារ '+today(); }
+  const rec={id:boardId, name:boardName, updated:Date.now(), pi, pages:pages.map(compact), thumb: el ? thumb() : ((await dbGet(boardId).catch(()=>null))||{}).thumb||''};
+  try{ await dbPut(rec); await metaSet('last',boardId); lastSig=s; setStatus('✓ បានរក្សាទុក'); }
+  catch(e){ setStatus('⚠️ រក្សាទុកមិនបាន'); }
+}
+function setStatus(t){ const s=el&&el.querySelector('#wbSave'); if(s){ s.textContent=t; s.classList.add('show'); clearTimeout(s._t); s._t=setTimeout(()=>s.classList.remove('show'),1800); } const n=el&&el.querySelector('#wbName'); if(n) n.textContent=boardName||'ក្ដារថ្មី'; }
+function useRecord(r){
+  deselect(); commitEdit();
+  const ps=(r&&r.pages&&r.pages.length?r.pages:[newPage('white')]).map(p=>({bg:p.bg||'white', line:p.line||96, ops:(p.ops||[]).slice(), redo:[]}));
+  pages.splice(0,pages.length,...ps); pi=Math.min(r&&r.pi||0, pages.length-1);
+  boardId=r?r.id:null; boardName=r?r.name:''; lastSig=sig();
+  if(el){ afterPage(); setStatus(''); }
+}
+async function loadLast(){
+  if(loaded) return; try{ const id=await metaGet('last'); const r=id && await dbGet(id); if(r && empty() && !boardId) useRecord(r); }catch(e){}
+  loaded=true; lastSig= boardId ? sig() : ''; if(el) setStatus('');
+  if(!boardId && !empty()) changed();
+}
+async function newBoard(){ await saveNow(); useRecord(null); metaSet('last','').catch(()=>{}); panelClose(); typeof toast==='function'&&toast('🆕 ក្ដារថ្មី — អ្វីដែលសរសេរនឹងរក្សាទុកដោយស្វ័យប្រវត្តិ'); }
+async function rename(){ const n=prompt('ឈ្មោះក្ដារ៖', boardName||('ក្ដារ '+today())); if(n==null) return; boardName=n.trim()||boardName; if(!boardId && empty()){ setStatus(''); return; } lastSig=''; await saveNow(); if(document.getElementById('wbPanel')) panel(); }
+
+/* list of saved boards */
+async function panel(){
+  if(!el) return; await saveNow(); let list=[]; try{ list=(await dbAll()).sort((a,b)=>b.updated-a.updated); }catch(e){}
+  let p=el.querySelector('#wbPanel'); if(!p){ p=document.createElement('div'); p.id='wbPanel'; p.className='wb-panel'; p.onclick=e=>{ if(e.target===p) panelClose(); }; el.appendChild(p); }
+  const d = t => { const x=new Date(t), z=n=>String(n).padStart(2,'0'); return `${x.getDate()}/${x.getMonth()+1}/${x.getFullYear()} ${z(x.getHours())}:${z(x.getMinutes())}`; };
+  p.innerHTML = `<div class="wb-pbox"><div class="wb-ph"><b>📂 ក្ដារដែលបានរក្សាទុក</b><button onclick="Board.panelClose()">✕</button></div>
+    <p class="wb-pnote">អ្វីដែលសរសេរ ឬរូបភាពដែលដាក់ រក្សាទុកដោយស្វ័យប្រវត្តិ នៅក្នុងកុំព្យូទ័រ/ទូរស័ព្ទនេះ។ ចង់យកទៅម៉ាស៊ីនផ្សេង → ⬇ ទាញយកឯកសារ ហើយ ⬆ បើកឯកសារ នៅម៉ាស៊ីននោះ។</p>
+    <div class="wb-pact"><button class="pri" onclick="Board.newBoard()">➕ ក្ដារថ្មី</button><button onclick="Board.exportFile()">⬇ ទាញយកឯកសារ</button><button onclick="Board.importFile()">⬆ បើកឯកសារ</button></div>
+    <div class="wb-plist">${list.length ? list.map(r=>`<div class="wb-pi${r.id===boardId?' cur':''}">
+      <div class="wb-th" onclick="Board.openBoard('${r.id}')">${r.thumb?`<img src="${r.thumb}" alt="">`:'🖊'}</div>
+      <div class="wb-pm" onclick="Board.openBoard('${r.id}')"><b>${esc(r.name)}</b><small>${d(r.updated)} • ${r.pages.length} ទំព័រ${r.id===boardId?' • <span>កំពុងបើក</span>':''}</small></div>
+      <button title="ប្ដូរឈ្មោះ" onclick="Board.renameId('${r.id}')">✏️</button><button title="លុប" onclick="Board.delBoard('${r.id}')">🗑</button></div>`).join('') : '<div class="wb-pempty">មិនទាន់មានក្ដារដែលបានរក្សាទុកទេ — សរសេរអ្វីមួយ វានឹងរក្សាទុកដោយខ្លួនឯង ✍️</div>'}</div></div>`;
+}
+function panelClose(){ const p=el&&el.querySelector('#wbPanel'); if(p) p.remove(); }
+async function openBoard(id){ await saveNow(); const r=await dbGet(id).catch(()=>null); if(!r) return; useRecord(r); metaSet('last',id).catch(()=>{}); panelClose(); typeof toast==='function'&&toast('📂 '+r.name); }
+async function renameId(id){ if(id===boardId) return rename(); const r=await dbGet(id).catch(()=>null); if(!r) return; const n=prompt('ឈ្មោះក្ដារ៖', r.name); if(n==null||!n.trim()) return; r.name=n.trim(); await dbPut(r); panel(); }
+async function delBoard(id){ const r=await dbGet(id).catch(()=>null); if(!r || !confirm('លុបក្ដារ «'+r.name+'» ចោល? (យកមកវិញមិនបានទេ)')) return; await dbDel(id);
+  if(id===boardId){ useRecord(null); metaSet('last','').catch(()=>{}); } panel(); }
+async function exportFile(){
+  await saveNow(); const rec = boardId ? await dbGet(boardId) : {name:boardName||'ក្ដារ', pages:pages.map(compact)}; if(!rec) return;
+  const blob=new Blob([JSON.stringify({type:'beginner-board', v:1, name:rec.name, pages:rec.pages})],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(rec.name||'whiteboard').replace(/[\\/:*?"<>|]+/g,'-').trim()+'.board.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+function importFile(){ const i=document.createElement('input'); i.type='file'; i.accept='.json,application/json';
+  i.onchange=async()=>{ const f=i.files[0]; if(!f) return; try{ const j=JSON.parse(await f.text()); if(j.type!=='beginner-board'||!Array.isArray(j.pages)) throw 0;
+      await saveNow(); useRecord({id:'b'+Date.now().toString(36), name:j.name||f.name, pages:j.pages, pi:0}); lastSig=''; await saveNow(); panel(); typeof toast==='function'&&toast('⬆ បានបើក «'+boardName+'»'); }
+    catch(e){ typeof toast==='function'&&toast('⚠️ ឯកសារនេះមិនមែនជាក្ដារខៀនទេ'); } };
+  i.click(); }
+addEventListener('pagehide', ()=>{ if(saveT) saveNow(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && saveT) saveNow(); });
 
 /* ---------- keyboard (also works with a presenter remote) ---------- */
 addEventListener('keydown', e=>{
@@ -326,6 +450,8 @@ addEventListener('keydown', e=>{
   const k=e.key, mod=e.ctrlKey||e.metaKey;
   if(mod && (k==='z'||k==='Z')){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
   if(mod && (k==='y'||k==='Y')){ e.preventDefault(); redo(); return; }
+  if(mod && (k==='s'||k==='S')){ e.preventDefault(); lastSig=''; saveNow(); return; }
+  if(mod && (k==='o'||k==='O')){ e.preventDefault(); panel(); return; }
   if(mod||e.altKey) return;
   if(sel && (k==='Delete'||k==='Backspace')){ e.preventDefault(); delSel(); return; }
   if(sel && /^Arrow/.test(k)){ e.preventDefault(); const n=e.shiftKey?20:4; nudge(k==='ArrowLeft'?-n:k==='ArrowRight'?n:0, k==='ArrowUp'?-n:k==='ArrowDown'?n:0); return; }
@@ -333,10 +459,13 @@ addEventListener('keydown', e=>{
   if(sel && (k==='-'||k==='_')){ e.preventDefault(); scaleSel(1/1.1); return; }
   const map={v:'sel',p:'pen',h:'hl',t:'text',e:'eraser'};
   if(map[k.toLowerCase()]){ e.preventDefault(); setTool(map[k.toLowerCase()]); return; }
-  if(k==='Escape'){ e.preventDefault(); if(sel){ deselect(); return; } close(); return; }
+  if(k==='Escape'){ e.preventDefault(); if(el.querySelector('#wbPanel')){ panelClose(); return; } if(sel){ deselect(); return; } close(); return; }
   if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); page(1); return; }
   if(k==='PageUp'||k==='ArrowLeft'||k==='ArrowUp'){ e.preventDefault(); page(-1); return; }
 }, true);
 
-window.Board = { editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
+addEventListener('paste', e=>{ if(!el) return; const t=e.target; if(t && t.tagName==='TEXTAREA' && el.contains(t)) return;
+  const fs=[...(e.clipboardData&&e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); addImages(fs); } });
+
+window.Board = { image:pickImages, panel, panelClose, newBoard, openBoard, renameId, delBoard, rename, exportFile, importFile, save:()=>{ lastSig=''; return saveNow(); }, editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
 })();
