@@ -7,7 +7,8 @@
 //  • ✋ ជ្រើសអក្សរ ឬការសរសេរ → អូសដើម្បីផ្លាស់ទី • អូសចំណុចជ្រុង ឬច្បិចម្រាមដៃពីរ ដើម្បីពង្រីក/បង្រួម
 //  • 💾 រក្សាទុកដោយស្វ័យប្រវត្តិ (IndexedDB ក្នុងម៉ាស៊ីននេះ) • 📂 បើកក្ដារចាស់ៗវិញ • ⬇⬆ ឯកសារ .board.json
 //  • 🖼 ដាក់រូបភាព (ប៊ូតុង • Ctrl+V • អូសទម្លាក់) → ផ្លាស់ទី/ពង្រីកបាន
-//  • ផ្លូវកាត់៖ V ជ្រើស  P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
+//  • 📏 គូសបន្ទាត់ត្រង់ (ដាច់ៗ • ព្រួញ) — ត្រង់ផ្ដេក/បញ្ឈរដោយខ្លួនឯង • Shift = រាល់ 15°
+//  • ផ្លូវកាត់៖ V ជ្រើស  L បន្ទាត់  P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
 // =====================================================================
 (function(){
 const KH = '"Kantumruy Pro","Noto Sans Khmer","Khmer UI"', EN = '"Andika"';
@@ -33,14 +34,14 @@ const BGS = [['white','⬜','ក្ដារស'],['black','🟩','ក្ដា�
 const COLS = {light:['#111827','#dc2626','#2563eb','#16a34a','#ea580c','#7c3aed'], dark:['#ffffff','#fde047','#f9a8d4','#7dd3fc','#86efac','#fdba74']};
 const SIZES = [[40,'S'],[64,'M'],[96,'L'],[140,'XL']];
 const WIDTHS = [3,6,12];
-const TOOLS = [['sel','✋','ជ្រើស (V)'],['pen','✏️','ប៊ិច (P)'],['hl','🖍','ហាយឡាយ (H)'],['text','🔤','វាយអក្សរ (T)'],['eraser','🧽','ជ័រលុប (E)']];
+const TOOLS = [['sel','✋','ជ្រើស (V)'],['pen','✏️','ប៊ិច (P)'],['hl','🖍','ហាយឡាយ (H)'],['line','📏','បន្ទាត់ (L)'],['text','🔤','វាយអក្សរ (T)'],['eraser','🧽','ជ័រលុប (E)']];
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dark = bg => bg==='black';
 
 // the board is saved by itself on this device and opens again next time (see 💾 below)
 const pages = [newPage('white')];
 let pi = 0;
-const st = {tool:'pen', color:'#111827', wi:1, size:64, trace:false, bold:false, font:'andika'};
+const st = {tool:'pen', color:'#111827', wi:1, size:64, trace:false, bold:false, font:'andika', dash:false, arrow:false};
 let el=null, area, cBg, cImg, cInk, cLive, xBg, xImg, xInk, xLive, ro=null, dpr=1, Wd=0, Ht=0;
 let draw=null, drag=null, ed=null;
 const scratch = document.createElement('canvas').getContext('2d');
@@ -117,13 +118,14 @@ function size(){
 /* ---------- toolbar ---------- */
 function bar(){
   if(!el) return; const p=pg(), cols=COLS[dark(p.bg)?'dark':'light'];
-  el.className = 't-'+st.tool+' bg-'+p.bg+(sel&&sel.ops.some(o=>o.t==='x')?' has-tsel':'');
+  el.className = 't-'+st.tool+' bg-'+p.bg+(sel&&sel.ops.some(o=>o.t==='x')?' has-tsel':'')+(sel&&sel.ops.some(o=>o.k==='line')?' has-lsel':'');
   el.querySelector('#wbPg').textContent = `ទំព័រ ${pi+1} / ${pages.length}`;
   el.querySelectorAll('.wb-bgs button').forEach(b=>b.classList.toggle('on', b.dataset.bg===p.bg));
   el.querySelector('#wbBar').innerHTML = `
     <div class="wb-g">${TOOLS.map(t=>`<button class="wb-b${st.tool===t[0]?' on':''}" onclick="Board.tool('${t[0]}')" title="${t[2]}">${t[1]}<span>${t[2].replace(/ \(.\)/,'')}</span></button>`).join('')}<button class="wb-b" onclick="Board.image()" title="ដាក់រូបភាព (ឬ Ctrl+V / អូសរូបមកទម្លាក់)">🖼<span>រូបភាព</span></button></div>
     <div class="wb-g wb-cols">${cols.map(c=>`<button class="wb-c${st.color===c?' on':''}" style="--c:${c}" onclick="Board.color('${c}')" title="${c}"></button>`).join('')}
       <label class="wb-c wb-pick${cols.includes(st.color)?'':' on'}" title="ពណ៌ផ្សេងទៀត" style="--c:${st.color}"><input type="color" value="${st.color}" oninput="Board.color(this.value,1)"></label></div>
+    <div class="wb-g wb-lopt"><button class="wb-s${lineOn('dash')?' on':''}" onclick="Board.lineOpt('dash')" title="បន្ទាត់ដាច់ៗ">┄┄</button><button class="wb-s${lineOn('arrow')?' on':''}" onclick="Board.lineOpt('arrow')" title="ព្រួញ">⟶</button></div>
     <div class="wb-g wb-ws">${WIDTHS.map((w,i)=>`<button class="wb-w${st.wi===i?' on':''}" onclick="Board.width(${i})" title="កម្រាស់"><i style="width:${w+3}px;height:${w+3}px"></i></button>`).join('')}</div>
     <div class="wb-g wb-txt"><button class="wb-s wb-fbtn${fontOpen?' on':''}" onclick="Board.fontMenu()" title="ប្ដូរ Font" style="font-family:${esc(famOf(curFont()))}">Aa<small>${esc(FMAP[curFont()][2])}</small>▾</button>${fontOpen?`<div class="wb-fmenu">${FONTS.map(f=>`<button class="${f[0]===curFont()?'on':''}" onclick="Board.font('${f[0]}')"><b style="font-family:${esc(f[1])}">Apple ក្ដារខៀន</b><small>${esc(f[2])} • ${esc(f[3])}</small></button>`).join('')}</div>`:''}${SIZES.map(s=>`<button class="wb-s${st.size===s[0]?' on':''}" onclick="Board.tsize(${s[0]})" title="ទំហំអក្សរ ${s[0]}px">${s[1]}</button>`).join('')}
       <button class="wb-s wb-bold${st.bold?' on':''}" onclick="Board.bold()" title="អក្សរដិត">B</button>
@@ -133,7 +135,7 @@ function bar(){
 }
 function setTool(t){ commitEdit(); deselect(); st.tool=t; bar(); }
 function setColor(c, fromPicker){ st.color=c; if(sel){ modSel(o=>{ o.c=c; }); } if(ed){ ed.ta.style.color=c; ed.o.c=c; } if(fromPicker){ const l=el&&el.querySelector('.wb-pick'); l&&l.style.setProperty('--c',c); el.querySelectorAll('.wb-c').forEach(b=>b.classList.toggle('on', b.classList.contains('wb-pick'))); } else bar(); }
-function setWidth(i){ st.wi=i; if(st.tool==='text') st.tool='pen'; bar(); }
+function setWidth(i){ st.wi=i; if(sel && sel.ops.some(o=>o.k==='line'||o.k==='pen')){ modSel(o=>{ if(o.k==='line'||o.k==='pen') o.w=WIDTHS[i]; }); bar(); return; } if(st.tool==='text'||st.tool==='sel') st.tool= st.tool==='sel'?'sel':'pen'; bar(); }
 function setSize(s){ st.size=s; const p=pg(); if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.s=s; }); bar(); return; } if(p.bg==='lines'){ p.line=s; renderBg(); }
   if(ed){ ed.o.s=s; if(p.bg==='lines') ed.o.y=snapB(ed.o.y,s); place(); } if(st.tool!=='text') st.tool='text'; bar(); }
 let fontOpen=false;
@@ -142,6 +144,9 @@ function fontMenu(v){ fontOpen = v==null ? !fontOpen : v; if(fontOpen && st.tool
 function setFont(id){ st.font=id; fontOpen=false; need(fontOf(64,0,id)); need(fontOf(64,1,id));
   if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.f=id; }); bar(); return; }
   if(ed){ ed.o.f=id; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
+const selLine = () => sel && sel.ops.find(o=>o.k==='line');
+const lineOn = k => { const l=selLine(); return l ? !!l[k[0]] : st[k]; };
+function lineOpt(k){ st[k]=!lineOn(k); if(selLine()){ modSel(o=>{ if(o.k==='line'){ if(st[k]) o[k[0]]=1; else delete o[k[0]]; } }); } else if(st.tool!=='line') st.tool='line'; bar(); }
 function setBold(){ st.bold=!st.bold; if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.b=st.bold; }); bar(); return; } if(ed){ ed.o.b=st.bold; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
 function setTrace(){ st.trace=!st.trace; if(ed) ed.o.tr=st.trace; if(st.tool!=='text') st.tool='text'; bar(); }
 function setBg(b){
@@ -181,8 +186,16 @@ function drawStroke(x,o){
   x.save(); x.lineCap=x.lineJoin='round'; x.lineWidth=o.w; x.strokeStyle=col(o.c);
   if(o.k==='eraser'){ x.globalCompositeOperation='destination-out'; x.strokeStyle='#000'; }
   if(o.k==='hl'){ x.globalAlpha=.38; x.lineCap='square'; }
-  path(x,o.p); x.restore();
-  let a=1e9,b=1e9,c=-1e9,d=-1e9; for(const q of o.p){ if(q[0]<a)a=q[0]; if(q[1]<b)b=q[1]; if(q[0]>c)c=q[0]; if(q[1]>d)d=q[1]; } const h=o.w/2+6; o._bb=[a-h,b-h,c+h,d+h];
+  let ah=0;
+  if(o.k==='line'){ const [p0,p1]=[o.p[0],o.p[o.p.length-1]], ang=Math.atan2(p1[1]-p0[1],p1[0]-p0[0]), L=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
+    ah = o.a ? Math.min(L*.6, Math.max(14, o.w*4)) : 0; const cut=ah*.8;
+    if(o.d) x.setLineDash([Math.max(6,o.w*3), Math.max(6,o.w*2.4)]);
+    x.beginPath(); x.moveTo(p0[0],p0[1]); x.lineTo(p1[0]-Math.cos(ang)*cut, p1[1]-Math.sin(ang)*cut); x.stroke(); x.setLineDash([]);
+    if(o.a){ x.fillStyle=x.strokeStyle; x.beginPath(); x.moveTo(p1[0],p1[1]);
+      x.lineTo(p1[0]-Math.cos(ang-.42)*ah, p1[1]-Math.sin(ang-.42)*ah); x.lineTo(p1[0]-Math.cos(ang+.42)*ah, p1[1]-Math.sin(ang+.42)*ah); x.closePath(); x.fill(); x.lineWidth=Math.max(1,o.w*.5); x.stroke(); } }
+  else path(x,o.p);
+  x.restore();
+  let a=1e9,b=1e9,c=-1e9,d=-1e9; for(const q of o.p){ if(q[0]<a)a=q[0]; if(q[1]<b)b=q[1]; if(q[0]>c)c=q[0]; if(q[1]>d)d=q[1]; } const h=o.w/2+6+ah*.5; o._bb=[a-h,b-h,c+h,d+h];
 }
 function drawText(x,o){
   const L=o.txt.split('\n'), lh=lineH(o), dx=o._dx||0, dy=o._dy||0;
@@ -276,7 +289,9 @@ function down(e){
   }
   commitEdit();
   const w = st.tool==='eraser' ? WIDTHS[st.wi]*5+10 : st.tool==='hl' ? WIDTHS[st.wi]*3+12 : WIDTHS[st.wi];
-  draw={id:e.pointerId, o:{t:'s', k:st.tool, c:st.color, w, p:[[x,y]]}}; cLive.setPointerCapture(e.pointerId); liveStroke();
+  draw={id:e.pointerId, o:{t:'s', k:st.tool, c:st.color, w, p:[[x,y]]}};
+  if(st.tool==='line'){ draw.o.p.push([x,y]); if(st.dash) draw.o.d=1; if(st.arrow) draw.o.a=1; }
+  cLive.setPointerCapture(e.pointerId); liveStroke();
 }
 function move(e){
   if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,pos(e));
@@ -288,6 +303,10 @@ function move(e){
     if(act.m==='scale'){ const d0=(act.cx-act.ax)+(act.cy-act.ay); T.k=clampK(((x-act.ax)+(y-act.ay))/Math.max(10,d0)); act.moved=true; render(); return; }
   }
   if(!draw || e.pointerId!==draw.id) return;
+  if(draw.o.k==='line'){ let [x,y]=pos(e); const p0=draw.o.p[0], dx=x-p0[0], dy=y-p0[1], L=Math.hypot(dx,dy); let ang=Math.atan2(dy,dx);
+    const step = e.shiftKey ? Math.PI/12 : Math.PI/4, sn=Math.round(ang/step)*step;
+    if(e.shiftKey || Math.abs(ang-sn) < (sn%(Math.PI/2)===0 ? .07 : .04)) ang=sn;      // straight across / up-down / 45° by itself
+    draw.o.p[1]=[r1(p0[0]+Math.cos(ang)*L), r1(p0[1]+Math.sin(ang)*L)]; liveStroke(); return; }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   (evs.length?evs:[e]).forEach(ev=>{ const q=pos(ev), l=draw.o.p[draw.o.p.length-1]; if(Math.hypot(q[0]-l[0],q[1]-l[1])>=1) draw.o.p.push(q); });
   liveStroke();
@@ -309,7 +328,8 @@ function up(e){
     T=null; if(a.again && sel && sel.ops.length===1 && sel.ops[0].t==='x') editSel(); else drawSel();   // tap the chosen text again → edit it
     return;
   }
-  if(!draw || e.pointerId!==draw.id) return; const o=draw.o; draw=null; xLive.clearRect(0,0,Wd,Ht); push(o);
+  if(!draw || e.pointerId!==draw.id) return; const o=draw.o; draw=null; xLive.clearRect(0,0,Wd,Ht);
+  if(o.k==='line' && Math.hypot(o.p[1][0]-o.p[0][0],o.p[1][1]-o.p[0][1])<4){ drawSel(); return; } push(o);
 }
 
 /* ---------- typing ---------- */
@@ -484,7 +504,7 @@ addEventListener('keydown', e=>{
   if(sel && /^Arrow/.test(k)){ e.preventDefault(); const n=e.shiftKey?20:4; nudge(k==='ArrowLeft'?-n:k==='ArrowRight'?n:0, k==='ArrowUp'?-n:k==='ArrowDown'?n:0); return; }
   if(sel && (k==='+'||k==='=')){ e.preventDefault(); scaleSel(1.1); return; }
   if(sel && (k==='-'||k==='_')){ e.preventDefault(); scaleSel(1/1.1); return; }
-  const map={v:'sel',p:'pen',h:'hl',t:'text',e:'eraser'};
+  const map={l:'line',v:'sel',p:'pen',h:'hl',t:'text',e:'eraser'};
   if(map[k.toLowerCase()]){ e.preventDefault(); setTool(map[k.toLowerCase()]); return; }
   if(k==='Escape'){ e.preventDefault(); if(fontOpen){ fontMenu(false); return; } if(el.querySelector('#wbPanel')){ panelClose(); return; } if(sel){ deselect(); return; } close(); return; }
   if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); page(1); return; }
@@ -494,5 +514,5 @@ addEventListener('keydown', e=>{
 addEventListener('paste', e=>{ if(!el) return; const t=e.target; if(t && t.tagName==='TEXTAREA' && el.contains(t)) return;
   const fs=[...(e.clipboardData&&e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); addImages(fs); } });
 
-window.Board = { font:setFont, fontMenu:()=>fontMenu(), image:pickImages, panel, panelClose, newBoard, openBoard, renameId, delBoard, rename, exportFile, importFile, save:()=>{ lastSig=''; return saveNow(); }, editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
+window.Board = { lineOpt, font:setFont, fontMenu:()=>fontMenu(), image:pickImages, panel, panelClose, newBoard, openBoard, renameId, delBoard, rename, exportFile, importFile, save:()=>{ lastSig=''; return saveNow(); }, editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
 })();

@@ -2141,6 +2141,9 @@ body.wb-open{overflow:hidden}
 #wb .wb-fmenu small{font:12px var(--kh);color:#64748b}
 #wb.t-text .wb-txt{display:flex}
 #wb.t-text .wb-ws{display:none}
+#wb .wb-lopt{display:none}
+#wb.t-line .wb-lopt,#wb.has-lsel .wb-lopt{display:flex}
+#wb .wb-lopt .wb-s{font-size:17px;letter-spacing:-1px}
 #wb.has-tsel .wb-txt{display:flex}
 #wb.t-sel #wbLive{cursor:default}
 #wb .wb-selbar{position:absolute;z-index:4;display:none;gap:4px;padding:4px;background:#0f172a;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
