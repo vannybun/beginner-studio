@@ -4,7 +4,8 @@
 //  • Font អង់គ្លេស "Andika" (SIL) — រាងអក្សរសម្រាប់អ្នកចាប់ផ្ដើមរៀន៖ a g ជាអក្សរដៃ, I l 1 មិនច្រលំគ្នា
 //  • ផ្ទៃ៖ ស • ក្ដារខៀន • បន្ទាត់សរសេរ ៤ (អក្សរចូលបន្ទាត់ដោយស្វ័យប្រវត្តិ) • ក្រឡា
 //  • ◌ អក្សរចំណុចសម្រាប់សិស្សគូសតាម • ច្រើនទំព័រ • Remote/PageDown ប្ដូរទំព័រ
-//  • ផ្លូវកាត់៖ P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
+//  • ✋ ជ្រើសអក្សរ ឬការសរសេរ → អូសដើម្បីផ្លាស់ទី • អូសចំណុចជ្រុង ឬច្បិចម្រាមដៃពីរ ដើម្បីពង្រីក/បង្រួម
+//  • ផ្លូវកាត់៖ V ជ្រើស  P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
 // =====================================================================
 (function(){
 const FONT = '"Andika","Kantumruy Pro","Noto Sans Khmer","Khmer UI",sans-serif';
@@ -12,7 +13,7 @@ const BGS = [['white','⬜','ក្ដារស'],['black','🟩','ក្ដា�
 const COLS = {light:['#111827','#dc2626','#2563eb','#16a34a','#ea580c','#7c3aed'], dark:['#ffffff','#fde047','#f9a8d4','#7dd3fc','#86efac','#fdba74']};
 const SIZES = [[40,'S'],[64,'M'],[96,'L'],[140,'XL']];
 const WIDTHS = [3,6,12];
-const TOOLS = [['pen','✏️','ប៊ិច (P)'],['hl','🖍','ហាយឡាយ (H)'],['text','🔤','វាយអក្សរ (T)'],['eraser','🧽','ជ័រលុប (E)']];
+const TOOLS = [['sel','✋','ជ្រើស (V)'],['pen','✏️','ប៊ិច (P)'],['hl','🖍','ហាយឡាយ (H)'],['text','🔤','វាយអក្សរ (T)'],['eraser','🧽','ជ័រលុប (E)']];
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dark = bg => bg==='black';
 
@@ -61,7 +62,7 @@ function open(){
     <button class="wb-ic" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})" title="ពេញអេក្រង់">⛶</button>
     <button class="wb-ic wb-x" onclick="Board.close()" title="បិទ (Esc)">✕</button>
   </div>
-  <div class="wb-area" id="wbArea"><canvas id="wbBg"></canvas><canvas id="wbInk"></canvas><canvas id="wbLive"></canvas></div>
+  <div class="wb-area" id="wbArea"><canvas id="wbBg"></canvas><canvas id="wbInk"></canvas><canvas id="wbLive"></canvas><div class="wb-selbar" id="wbSel"><button onclick="Board.editSel()" class="wb-sel-ed" title="កែអក្សរ">✏️ កែ</button><button onclick="Board.scaleSel(1.25)" title="ពង្រីក (+)">➕</button><button onclick="Board.scaleSel(0.8)" title="បង្រួម (−)">➖</button><button onclick="Board.delSel()" title="លុប (Delete)">🗑</button></div></div>
   <div class="wb-bar" id="wbBar"></div>`;
   area=el.querySelector('#wbArea'); cBg=el.querySelector('#wbBg'); cInk=el.querySelector('#wbInk'); cLive=el.querySelector('#wbLive');
   xBg=cBg.getContext('2d'); xInk=cInk.getContext('2d'); xLive=cLive.getContext('2d');
@@ -75,7 +76,7 @@ function open(){
   const f = document.fonts ? Promise.all(['400','700'].map(w=>document.fonts.load(`${w} 64px Andika`,'Aa'))) : Promise.resolve();
   f.catch(()=>{}).then(()=>{ for(const k in MC) delete MC[k]; renderBg(); render(); });
 }
-function close(){ commitEdit(); if(!el) return; ro&&ro.disconnect(); el.remove(); el=null; draw=drag=null; document.body.classList.remove('wb-open'); }
+function close(){ commitEdit(); if(!el) return; ro&&ro.disconnect(); el.remove(); el=null; draw=drag=null; sel=null; act=null; T=null; ptrs.clear(); document.body.classList.remove('wb-open'); }
 const isOpen = () => !!el;
 
 function size(){
@@ -88,7 +89,7 @@ function size(){
 /* ---------- toolbar ---------- */
 function bar(){
   if(!el) return; const p=pg(), cols=COLS[dark(p.bg)?'dark':'light'];
-  el.className = 't-'+st.tool+' bg-'+p.bg;
+  el.className = 't-'+st.tool+' bg-'+p.bg+(sel&&sel.ops.some(o=>o.t==='x')?' has-tsel':'');
   el.querySelector('#wbPg').textContent = `ទំព័រ ${pi+1} / ${pages.length}`;
   el.querySelectorAll('.wb-bgs button').forEach(b=>b.classList.toggle('on', b.dataset.bg===p.bg));
   el.querySelector('#wbBar').innerHTML = `
@@ -101,22 +102,22 @@ function bar(){
       <button class="wb-s wb-trace${st.trace?' on':''}" onclick="Board.trace()" title="អក្សរចំណុច សម្រាប់សិស្សគូសតាម">◌Aa</button></div>
     <div class="wb-g"><button class="wb-b" onclick="Board.undo()" title="ថយក្រោយ (Ctrl+Z)" ${p.ops.length?'':'disabled'}>↶</button><button class="wb-b" onclick="Board.redo()" title="ធ្វើវិញ (Ctrl+Y)" ${p.redo.length?'':'disabled'}>↷</button><button class="wb-b" onclick="Board.clear()" title="លុបទាំងអស់ (ថយក្រោយវិញបាន)">🗑</button></div>`;
 }
-function setTool(t){ commitEdit(); st.tool=t; bar(); }
-function setColor(c, fromPicker){ st.color=c; if(ed){ ed.ta.style.color=c; ed.o.c=c; } if(fromPicker){ const l=el&&el.querySelector('.wb-pick'); l&&l.style.setProperty('--c',c); el.querySelectorAll('.wb-c').forEach(b=>b.classList.toggle('on', b.classList.contains('wb-pick'))); } else bar(); }
+function setTool(t){ commitEdit(); deselect(); st.tool=t; bar(); }
+function setColor(c, fromPicker){ st.color=c; if(sel){ modSel(o=>{ o.c=c; }); } if(ed){ ed.ta.style.color=c; ed.o.c=c; } if(fromPicker){ const l=el&&el.querySelector('.wb-pick'); l&&l.style.setProperty('--c',c); el.querySelectorAll('.wb-c').forEach(b=>b.classList.toggle('on', b.classList.contains('wb-pick'))); } else bar(); }
 function setWidth(i){ st.wi=i; if(st.tool==='text') st.tool='pen'; bar(); }
-function setSize(s){ st.size=s; const p=pg(); if(p.bg==='lines'){ p.line=s; renderBg(); }
+function setSize(s){ st.size=s; const p=pg(); if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.s=s; }); bar(); return; } if(p.bg==='lines'){ p.line=s; renderBg(); }
   if(ed){ ed.o.s=s; if(p.bg==='lines') ed.o.y=snapB(ed.o.y,s); place(); } if(st.tool!=='text') st.tool='text'; bar(); }
-function setBold(){ st.bold=!st.bold; if(ed){ ed.o.b=st.bold; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
+function setBold(){ st.bold=!st.bold; if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.b=st.bold; }); bar(); return; } if(ed){ ed.o.b=st.bold; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
 function setTrace(){ st.trace=!st.trace; if(ed) ed.o.tr=st.trace; if(st.tool!=='text') st.tool='text'; bar(); }
 function setBg(b){
-  commitEdit(); const p=pg(), was=dark(p.bg); p.bg=b; if(b==='lines') p.line=st.size;
+  commitEdit(); deselect(); const p=pg(), was=dark(p.bg); p.bg=b; if(b==='lines') p.line=st.size;
   if(was!==dark(b)){ const from=COLS[was?'dark':'light'], to=COLS[dark(b)?'dark':'light'], i=from.indexOf(st.color); st.color=to[Math.max(0,i)]; }
   renderBg(); render(); bar();
 }
 
 /* ---------- pages ---------- */
-function page(d){ commitEdit(); const n=pi+d; if(n<0||n>=pages.length) return; pi=n; afterPage(); }
-function addPage(){ commitEdit(); pages.splice(pi+1,0,newPage(pg().bg)); pages[pi+1].line=pg().line; pi++; afterPage(); }
+function page(d){ commitEdit(); deselect(); const n=pi+d; if(n<0||n>=pages.length) return; pi=n; afterPage(); }
+function addPage(){ commitEdit(); deselect(); pages.splice(pi+1,0,newPage(pg().bg)); pages[pi+1].line=pg().line; pi++; afterPage(); }
 function afterPage(){ const p=pg(); if(dark(p.bg)!==COLS.dark.includes(st.color)) st.color=COLS[dark(p.bg)?'dark':'light'][0]; renderBg(); render(); bar(); }
 
 /* ---------- background ---------- */
@@ -146,6 +147,7 @@ function drawStroke(x,o){
   if(o.k==='eraser'){ x.globalCompositeOperation='destination-out'; x.strokeStyle='#000'; }
   if(o.k==='hl'){ x.globalAlpha=.38; x.lineCap='square'; }
   path(x,o.p); x.restore();
+  let a=1e9,b=1e9,c=-1e9,d=-1e9; for(const q of o.p){ if(q[0]<a)a=q[0]; if(q[1]<b)b=q[1]; if(q[0]>c)c=q[0]; if(q[1]>d)d=q[1]; } const h=o.w/2+6; o._bb=[a-h,b-h,c+h,d+h];
 }
 function drawText(x,o){
   const L=o.txt.split('\n'), lh=lineH(o), dx=o._dx||0, dy=o._dy||0;
@@ -159,51 +161,123 @@ function drawText(x,o){
 }
 function render(){
   if(!el) return; xInk.clearRect(0,0,Wd,Ht);
-  for(const o of pg().ops){ if(o.t==='clear') xInk.clearRect(0,0,Wd,Ht); else if(o.t==='s') drawStroke(xInk,o); else if(o.t==='x' && !(ed && (ed.o===o || ed.old===o))) drawText(xInk,o); }
+  for(const o of pg().ops){ if(o.t==='clear'){ xInk.clearRect(0,0,Wd,Ht); continue; }
+    const d = (T && sel && sel.set.has(o)) ? xf(o) : o;
+    if(d.t==='s') drawStroke(xInk,d); else if(d.t==='x' && !(ed && (ed.o===o || ed.old===o))) drawText(xInk,d); }
+  drawSel();
 }
 function push(o){ const p=pg(); p.ops.push(o); p.redo=[]; render(); bar(); }
-function undo(){ commitEdit(); const p=pg(), o=p.ops.pop(); if(!o) return; if(o.rep) p.ops.splice(o.at,0,o.rep); p.redo.push(o); render(); bar(); }
-function redo(){ commitEdit(); const p=pg(), o=p.redo.pop(); if(!o) return; if(o.rep) p.ops.splice(o.at,1); p.ops.push(o); render(); bar(); }
-function clear(){ commitEdit(); const p=pg(); if(!p.ops.length || p.ops[p.ops.length-1].t==='clear') return; push({t:'clear'}); typeof toast==='function'&&toast('🗑 បានលុប — ចុច ↶ ដើម្បីយកមកវិញ'); }
+function undo(){ commitEdit(); deselect(); const p=pg(), o=p.ops.pop(); if(!o) return; if(o.t==='mod') o.ch.forEach(c=>p.ops[c[0]]=c[1]); else if(o.rep) p.ops.splice(o.at,0,o.rep); p.redo.push(o); render(); bar(); }
+function redo(){ commitEdit(); deselect(); const p=pg(), o=p.redo.pop(); if(!o) return; if(o.t==='mod') o.ch.forEach(c=>p.ops[c[0]]=c[2]); else if(o.rep) p.ops.splice(o.at,1); p.ops.push(o); render(); bar(); }
+function clear(){ commitEdit(); deselect(); const p=pg(); if(!p.ops.length || p.ops[p.ops.length-1].t==='clear') return; push({t:'clear'}); typeof toast==='function'&&toast('🗑 បានលុប — ចុច ↶ ដើម្បីយកមកវិញ'); }
 
-/* ---------- pointer ---------- */
+/* ---------- pointer: draw • type • ✋ select → move / resize (handle or two-finger pinch) ---------- */
 const pos = e => { const r=cLive.getBoundingClientRect(); return [Math.round((e.clientX-r.left)*10)/10, Math.round((e.clientY-r.top)*10)/10]; };
-function hitText(x,y){ const ops=pg().ops; for(let i=ops.length-1;i>=0;i--){ const o=ops[i]; if(o.t==='clear') return null; if(o.t==='x'&&o._bb&&x>=o._bb[0]&&x<=o._bb[2]&&y>=o._bb[1]&&y<=o._bb[3]) return o; } return null; }
+let sel=null, T=null, act=null; const ptrs=new Map();
+const clampK = k => Math.min(20, Math.max(.15, k));
+const xfP = (x,y) => [T.ax+(x-T.ax)*T.k+T.dx, T.ay+(y-T.ay)*T.k+T.dy];
+const r1 = v => Math.round(v*10)/10;
+function xf(o){ const n=Object.assign({},o); delete n._bb; delete n.rep; delete n.at;
+  if(o.t==='s'){ n.p=o.p.map(q=>xfP(q[0],q[1]).map(r1)); n.w=Math.max(1,r1(o.w*T.k)); }
+  else if(o.t==='x'){ const q=xfP(o.x,o.y); n.x=Math.round(q[0]); n.y=Math.round(q[1]); n.s=Math.max(8,r1(o.s*T.k)); }
+  return n; }
+const live = () => { const ops=pg().ops; let i=ops.length; while(i>0 && ops[i-1].t!=='clear') i--; return ops.slice(i); };
+const pickable = o => (o.t==='x' && o.txt) || (o.t==='s' && o.k!=='eraser');
+function hitText(x,y){ const L=live(); for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(o.t==='x'&&o.txt&&o._bb&&x>=o._bb[0]&&x<=o._bb[2]&&y>=o._bb[1]&&y<=o._bb[3]) return o; } return null; }
+function segD(px,py,a,b){ const dx=b[0]-a[0], dy=b[1]-a[1], l=dx*dx+dy*dy; let t=l?((px-a[0])*dx+(py-a[1])*dy)/l:0; t=Math.max(0,Math.min(1,t)); return Math.hypot(px-a[0]-t*dx, py-a[1]-t*dy); }
+function hitAny(x,y){ const L=live();
+  for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(!pickable(o)||!o._bb) continue; const b=o._bb; if(x<b[0]||x>b[2]||y<b[1]||y>b[3]) continue;
+    if(o.t==='x') return o; const r=o.w/2+10; if(o.p.length===1 && Math.hypot(x-o.p[0][0],y-o.p[0][1])<=r) return o;
+    for(let j=1;j<o.p.length;j++) if(segD(x,y,o.p[j-1],o.p[j])<=r) return o; }
+  return null; }
+function select(list){ sel = list.length ? {ops:list, set:new Set(list)} : null; bar(); drawSel(); }
+function deselect(){ if(!sel && !act) return; sel=null; T=null; if(act && act.m!=='band') act=null; if(el){ render(); bar(); } }
+function box(){ let b=[1e9,1e9,-1e9,-1e9]; sel.ops.forEach(o=>{ const q=o._bb; if(!q) return; b=[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[2]),Math.max(b[3],q[3])]; });
+  if(T){ const a=xfP(b[0],b[1]), c=xfP(b[2],b[3]); b=[a[0],a[1],c[0],c[1]]; } return b; }
+function drawSel(){
+  if(!el || draw) return; xLive.clearRect(0,0,Wd,Ht); const bar_=el.querySelector('#wbSel');
+  if(act && act.m==='band'){ const x0=Math.min(act.sx,act.x), y0=Math.min(act.sy,act.y); xLive.save(); xLive.fillStyle='rgba(20,184,166,.08)'; xLive.strokeStyle='#14b8a6'; xLive.setLineDash([6,5]); xLive.lineWidth=1.5; xLive.fillRect(x0,y0,Math.abs(act.x-act.sx),Math.abs(act.y-act.sy)); xLive.strokeRect(x0+.5,y0+.5,Math.abs(act.x-act.sx),Math.abs(act.y-act.sy)); xLive.restore(); }
+  if(!sel){ bar_.style.display='none'; return; }
+  const b=box(); xLive.save(); xLive.strokeStyle='#14b8a6'; xLive.lineWidth=2; xLive.setLineDash([8,6]); xLive.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]); xLive.setLineDash([]);
+  xLive.beginPath(); xLive.arc(b[2],b[3],13,0,7); xLive.fillStyle='#fff'; xLive.fill(); xLive.lineWidth=3; xLive.stroke();
+  xLive.beginPath(); xLive.lineWidth=2.5; xLive.moveTo(b[2]-5,b[3]-5); xLive.lineTo(b[2]+5,b[3]+5); xLive.moveTo(b[2]+5,b[3]); xLive.lineTo(b[2]+5,b[3]+5); xLive.lineTo(b[2],b[3]+5); xLive.moveTo(b[2]-5,b[3]); xLive.lineTo(b[2]-5,b[3]-5); xLive.lineTo(b[2],b[3]-5); xLive.stroke(); xLive.restore();
+  bar_.classList.toggle('one-text', sel.ops.length===1 && sel.ops[0].t==='x');
+  bar_.style.display = act ? 'none' : 'flex'; if(act) return;
+  bar_.style.left = Math.max(4, Math.min(Wd-bar_.offsetWidth-4, b[0]))+'px';
+  bar_.style.top = (b[1]-48>4 ? b[1]-48 : Math.min(Ht-44, b[3]+18))+'px';
+}
+// replace the selected items in place, as one undo step
+function commitMod(make){
+  const p=pg(), ch=[]; sel.ops.forEach(o=>{ const i=p.ops.indexOf(o); if(i<0) return; const n=make(o); p.ops[i]=n; ch.push([i,o,n]); });
+  T=null; if(!ch.length) return; p.ops.push({t:'mod', ch}); p.redo=[];
+  const keep=ch.map(c=>c[2]).filter(o=>o.t!=='nop'); sel=null; render(); select(keep);
+}
+function commitT(){ const p=pg(), one=sel.ops.length===1 && sel.ops[0];
+  commitMod(o=>{ const n=xf(o); if(one && one.t==='x' && p.bg==='lines' && T.k===1 && o.s===p.line) n.y=snapB(n.y,n.s); return n; }); }
+function modSel(fn){ if(!sel) return; T=null; commitMod(o=>{ const n=Object.assign({},o); delete n._bb; delete n.rep; delete n.at; fn(n); return n; }); }
+function delSel(){ if(!sel) return; commitMod(()=>({t:'nop'})); sel=null; render(); bar(); }
+function scaleSel(k){ if(!sel) return; const b=box(); T={k, dx:0, dy:0, ax:(b[0]+b[2])/2, ay:(b[1]+b[3])/2}; commitT(); }
+function nudge(dx,dy){ if(!sel) return; T={k:1, dx, dy, ax:0, ay:0}; commitT(); }
+function editSel(){ if(sel && sel.ops.length===1 && sel.ops[0].t==='x'){ const o=sel.ops[0]; sel=null; startEdit(o); } }
+
 function down(e){
-  if(draw||drag) return; e.preventDefault(); const [x,y]=pos(e);
-  if(st.tool==='text'){
-    const was=!!ed; commitEdit(); const h=hitText(x,y);
-    if(h){ drag={id:e.pointerId, o:h, sx:x, sy:y, moved:false}; cLive.setPointerCapture(e.pointerId); return; }
-    if(!was) startEdit(null,x,y); return;
+  e.preventDefault(); const P=pos(e), [x,y]=P; ptrs.set(e.pointerId,P);
+  if(ptrs.size===2 && sel && (!act || act.m==='move' || act.m==='scale')){   // ✌️ two fingers → pinch to resize
+    const [A,B]=[...ptrs.values()]; T={k:1,dx:0,dy:0,ax:(A[0]+B[0])/2,ay:(A[1]+B[1])/2};
+    act={m:'pinch', d0:Math.max(10,Math.hypot(A[0]-B[0],A[1]-B[1])), c0:[T.ax,T.ay]}; try{ cLive.setPointerCapture(e.pointerId); }catch(_){} render(); return; }
+  if(act || draw || ptrs.size>1) return;
+  if(st.tool==='sel' || st.tool==='text'){
+    const wasEd=!!ed; commitEdit(); cLive.setPointerCapture(e.pointerId);
+    if(sel){ const b=box();
+      if(Math.hypot(x-b[2],y-b[3])<=24){ act={m:'scale', id:e.pointerId, ax:b[0], ay:b[1], cx:b[2], cy:b[3]}; T={k:1,dx:0,dy:0,ax:b[0],ay:b[1]}; drawSel(); return; }
+      if(x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]){ act={m:'move', id:e.pointerId, sx:x, sy:y, again:true}; T={k:1,dx:0,dy:0,ax:0,ay:0}; return; } }
+    const h = st.tool==='text' ? hitText(x,y) : hitAny(x,y);
+    if(h){ select([h]); act={m:'move', id:e.pointerId, sx:x, sy:y, again:false}; T={k:1,dx:0,dy:0,ax:0,ay:0}; return; }
+    if(sel){ deselect(); if(st.tool==='text') return; }
+    if(st.tool==='text'){ if(!wasEd) startEdit(null,x,y); return; }
+    act={m:'band', id:e.pointerId, sx:x, sy:y, x, y}; return;
   }
   commitEdit();
   const w = st.tool==='eraser' ? WIDTHS[st.wi]*5+10 : st.tool==='hl' ? WIDTHS[st.wi]*3+12 : WIDTHS[st.wi];
-  draw={id:e.pointerId, o:{t:'s', k:st.tool, c:st.color, w, p:[[x,y]]}}; cLive.setPointerCapture(e.pointerId); live();
+  draw={id:e.pointerId, o:{t:'s', k:st.tool, c:st.color, w, p:[[x,y]]}}; cLive.setPointerCapture(e.pointerId); liveStroke();
 }
 function move(e){
-  if(drag && e.pointerId===drag.id){ const [x,y]=pos(e), dx=x-drag.sx, dy=y-drag.sy; if(!drag.moved && Math.hypot(dx,dy)<6) return; drag.moved=true; drag.o._dx=dx; drag.o._dy=dy; render(); return; }
+  if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,pos(e));
+  if(act){ const [x,y]=pos(e);
+    if(act.m==='pinch'){ if(ptrs.size<2) return; const [A,B]=[...ptrs.values()]; T.k=clampK(Math.hypot(A[0]-B[0],A[1]-B[1])/act.d0); T.dx=(A[0]+B[0])/2-act.c0[0]; T.dy=(A[1]+B[1])/2-act.c0[1]; render(); return; }
+    if(e.pointerId!==act.id) return;
+    if(act.m==='band'){ act.x=x; act.y=y; drawSel(); return; }
+    if(act.m==='move'){ const dx=x-act.sx, dy=y-act.sy; if(!act.moved && Math.hypot(dx,dy)<6) return; act.moved=true; T.dx=dx; T.dy=dy; render(); return; }
+    if(act.m==='scale'){ const d0=(act.cx-act.ax)+(act.cy-act.ay); T.k=clampK(((x-act.ax)+(y-act.ay))/Math.max(10,d0)); act.moved=true; render(); return; }
+  }
   if(!draw || e.pointerId!==draw.id) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   (evs.length?evs:[e]).forEach(ev=>{ const q=pos(ev), l=draw.o.p[draw.o.p.length-1]; if(Math.hypot(q[0]-l[0],q[1]-l[1])>=1) draw.o.p.push(q); });
-  live();
+  liveStroke();
 }
-function live(){
+function liveStroke(){
   const o=draw.o;
   if(o.k==='eraser'){ render(); drawStroke(xInk,o); return; }   // erase straight onto the ink so you see it disappear
   xLive.clearRect(0,0,Wd,Ht); drawStroke(xLive,o);
 }
 function up(e){
-  if(drag && e.pointerId===drag.id){ const d=drag; drag=null; const o=d.o, p=pg();
-    if(!d.moved){ delete o._dx; delete o._dy; startEdit(o); return; }
-    let ny=o.y+(o._dy||0); if(p.bg==='lines' && o.s===p.line) ny=snapB(ny,o.s);
-    const n={t:'x', x:Math.round(o.x+(o._dx||0)), y:Math.round(ny), s:o.s, c:o.c, b:o.b, tr:o.tr, txt:o.txt};
-    delete o._dx; delete o._dy; const at=p.ops.indexOf(o); p.ops.splice(at,1); n.rep=o; n.at=at; push(n); return; }
+  ptrs.delete(e.pointerId);
+  if(act){
+    if(act.m==='pinch'){ act=null; if(T && sel && (T.k!==1||T.dx||T.dy)) commitT(); else { T=null; render(); } return; }
+    if(e.pointerId!==act.id) return; const a=act; act=null;
+    if(a.m==='band'){ const x0=Math.min(a.sx,a.x), x1=Math.max(a.sx,a.x), y0=Math.min(a.sy,a.y), y1=Math.max(a.sy,a.y);
+      const got = (x1-x0<4 && y1-y0<4) ? [] : live().filter(o=>{ if(!pickable(o)||!o._bb) return false; const cx=(o._bb[0]+o._bb[2])/2, cy=(o._bb[1]+o._bb[3])/2; return cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1; });
+      select(got); return; }
+    if(a.moved){ commitT(); return; }
+    T=null; if(a.again && sel && sel.ops.length===1 && sel.ops[0].t==='x') editSel(); else drawSel();   // tap the chosen text again → edit it
+    return;
+  }
   if(!draw || e.pointerId!==draw.id) return; const o=draw.o; draw=null; xLive.clearRect(0,0,Wd,Ht); push(o);
 }
 
 /* ---------- typing ---------- */
 function startEdit(old, x, y){
-  const p=pg(); let o;
+  deselect(); const p=pg(); let o;
   if(old){ o={t:'x', x:old.x, y:old.y, s:old.s, c:old.c, b:old.b, tr:old.tr, txt:old.txt}; st.color=old.c; st.size=old.s; st.bold=!!old.b; st.trace=!!old.tr; }
   else { const s = p.bg==='lines' ? p.line : st.size, m=met(s,st.bold);
     o={t:'x', x:Math.round(x), y:Math.round(p.bg==='lines' ? snapY(y,s) : y+m.asc*.5), s, c:st.color, b:st.bold, tr:st.trace, txt:''}; }
@@ -253,12 +327,16 @@ addEventListener('keydown', e=>{
   if(mod && (k==='z'||k==='Z')){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
   if(mod && (k==='y'||k==='Y')){ e.preventDefault(); redo(); return; }
   if(mod||e.altKey) return;
-  const map={p:'pen',h:'hl',t:'text',e:'eraser'};
+  if(sel && (k==='Delete'||k==='Backspace')){ e.preventDefault(); delSel(); return; }
+  if(sel && /^Arrow/.test(k)){ e.preventDefault(); const n=e.shiftKey?20:4; nudge(k==='ArrowLeft'?-n:k==='ArrowRight'?n:0, k==='ArrowUp'?-n:k==='ArrowDown'?n:0); return; }
+  if(sel && (k==='+'||k==='=')){ e.preventDefault(); scaleSel(1.1); return; }
+  if(sel && (k==='-'||k==='_')){ e.preventDefault(); scaleSel(1/1.1); return; }
+  const map={v:'sel',p:'pen',h:'hl',t:'text',e:'eraser'};
   if(map[k.toLowerCase()]){ e.preventDefault(); setTool(map[k.toLowerCase()]); return; }
-  if(k==='Escape'){ e.preventDefault(); close(); return; }
+  if(k==='Escape'){ e.preventDefault(); if(sel){ deselect(); return; } close(); return; }
   if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); page(1); return; }
   if(k==='PageUp'||k==='ArrowLeft'||k==='ArrowUp'){ e.preventDefault(); page(-1); return; }
 }, true);
 
-window.Board = { open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
+window.Board = { editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
 })();
