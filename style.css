@@ -1,5 +1,7 @@
 /* ===================== Beginner English Studio — style ===================== */
 /* Khmer font: Kantumruy Pro (SIL OFL) — bundled in /fonts for offline use */
+@font-face{font-family:"Andika";font-style:normal;font-weight:400;font-display:swap;src:local("Andika"),url("fonts/Andika-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212;}
+@font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:local("Andika Bold"),url("fonts/Andika-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212;}
 @font-face{font-family:"Kantumruy Pro";font-style:normal;font-weight:400;font-display:swap;src:local("Kantumruy Pro"),url("fonts/KantumruyPro-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
 @font-face{font-family:"Kantumruy Pro";font-style:normal;font-weight:500;font-display:swap;src:local("Kantumruy Pro"),url("fonts/KantumruyPro-khmer-500.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
 @font-face{font-family:"Kantumruy Pro";font-style:normal;font-weight:600;font-display:swap;src:local("Kantumruy Pro"),url("fonts/KantumruyPro-khmer-600.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
@@ -2064,3 +2066,56 @@ img.sgpic{height:1.6em;width:auto;max-width:2.6em;object-fit:contain;vertical-al
 .exl-r .exl-v{margin-top:16px}
 .exl-ackall{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 12px;margin:10px 0;font-family:var(--kh)}
 .at-fine.plus b{color:#15803d}.at-fine.plus{background:#f0fdf4;border-color:#bbf7d0}
+
+/* ===== 🖊 ក្ដារខៀន (board.js) ===== */
+body.wb-open{overflow:hidden}
+#wb{position:fixed;inset:0;z-index:1450;display:flex;flex-direction:column;background:#334155;font-family:var(--kh);user-select:none;-webkit-user-select:none}
+#wb .wb-top{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0f172a;color:#f8fafc;flex-wrap:wrap}
+#wb .wb-ttl{font-size:17px;margin-right:6px;white-space:nowrap}
+#wb .wb-sp{flex:1}
+#wb .wb-top button{font-family:var(--kh);color:#f8fafc;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;line-height:1.2}
+#wb .wb-top button:hover{background:rgba(255,255,255,.18)}
+#wb .wb-top button span{font-size:12.5px}
+#wb .wb-top button.on{background:#0f766e;border-color:#14b8a6}
+#wb .wb-pages,#wb .wb-bgs{display:flex;align-items:center;gap:4px}
+#wb .wb-pages span{font-size:13.5px;padding:0 6px;white-space:nowrap}
+#wb .wb-x:hover{background:#dc2626!important}
+#wb .wb-area{position:relative;flex:1;min-height:0;overflow:hidden;margin:0 8px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+#wb.bg-black .wb-area{box-shadow:0 0 0 7px #8b5a2b,0 0 0 9px #5c3a1a}
+#wb.bg-black{background:#3f2a17}
+#wb canvas{position:absolute;left:0;top:0;pointer-events:none}
+#wb #wbLive{pointer-events:auto;touch-action:none;cursor:crosshair}
+#wb.t-text #wbLive{cursor:text}
+#wb.t-eraser #wbLive{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Ccircle cx='14' cy='14' r='12' fill='white' fill-opacity='.5' stroke='%23334155' stroke-width='2'/%3E%3C/svg%3E") 14 14,cell}
+#wb .wb-ta{position:absolute;z-index:3;margin:0;padding:2px;border:2px dashed #14b8a6;border-radius:6px;background:rgba(20,184,166,.06);outline:none;resize:none;overflow:hidden;white-space:pre;user-select:text;-webkit-user-select:text;font-kerning:normal}
+#wb .wb-bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e2e8f0}
+#wb .wb-g{display:flex;align-items:center;gap:4px;padding:3px;border-radius:14px;background:#f1f5f9}
+#wb .wb-b{font-family:var(--kh);display:flex;flex-direction:column;align-items:center;min-width:52px;padding:4px 8px;border-radius:11px;border:0;background:transparent;font-size:21px;line-height:1.1;cursor:pointer;color:#0f172a}
+#wb .wb-b span{font-size:11px;color:#475569}
+#wb .wb-b:hover{background:#e2e8f0}
+#wb .wb-b.on{background:#0f766e;color:#fff;box-shadow:0 3px 10px rgba(15,118,110,.35)}
+#wb .wb-b.on span{color:#ccfbf1}
+#wb .wb-b:disabled{opacity:.35;cursor:default}
+#wb .wb-c{width:30px;height:30px;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0;position:relative}
+#wb .wb-c.on{box-shadow:0 0 0 3px #0f766e;transform:scale(1.1)}
+#wb .wb-pick{background:conic-gradient(#ef4444,#eab308,#22c55e,#06b6d4,#6366f1,#ec4899,#ef4444)}
+#wb .wb-pick.on{background:var(--c)}
+#wb .wb-pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#wb .wb-w{width:36px;height:36px;border-radius:10px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#wb .wb-w i{display:block;border-radius:50%;background:#0f172a}
+#wb .wb-w.on{background:#ccfbf1;box-shadow:inset 0 0 0 2px #0f766e}
+#wb .wb-s{min-width:36px;height:36px;border-radius:10px;border:0;background:transparent;font:700 15px "Andika",var(--en);cursor:pointer;color:#0f172a;padding:0 6px}
+#wb .wb-s.on{background:#0f766e;color:#fff}
+#wb .wb-trace{font-weight:400;letter-spacing:.5px}
+#wb .wb-txt{display:none}
+#wb.t-text .wb-txt{display:flex}
+#wb.t-text .wb-ws{display:none}
+@media (max-width:760px){
+  #wb .wb-top{padding:6px 8px;gap:5px}
+  #wb .wb-top button span,#wb .wb-ttl{display:none}
+  #wb .wb-area{margin:0}
+  #wb .wb-b{min-width:44px;padding:3px 5px;font-size:19px}
+  #wb .wb-b span{display:none}
+  #wb .wb-bar{gap:5px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  #wb .wb-c{width:26px;height:26px}
+}

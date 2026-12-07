@@ -258,6 +258,7 @@ function init(){
      <button onclick="Deck.playSlide()" title="Audio (A)">🎧</button>
      <button onclick="Deck.bookToggle()" title="Book page (V)">📘</button>
      <button onclick="Deck.laser()" title="Laser (L)">🔴</button>
+     <button onclick="window.Board&&Board.open()" title="ក្ដារខៀន — សរសេរ/វាយអក្សរ (D)">🖊</button>
      <button onclick="Deck.gridToggle()" title="All slides (G)">▦</button>
      <button onclick="Deck.curtain('black')" title="Black screen (B)">⬛</button>
      <button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()" title="Fullscreen (F5)">⛶</button>
@@ -275,7 +276,7 @@ function init(){
      <p><kbd>←</kbd> <kbd>PageUp</kbd> ថយក្រោយ</p>
      <p><kbd>B</kbd> / <kbd>.</kbd> អេក្រង់ខ្មៅ • <kbd>W</kbd> អេក្រង់ស</p>
      <p><kbd>F5</kbd> ពេញអេក្រង់ • <kbd>Esc</kbd> ចេញ</p>
-     <p><kbd>L</kbd> Laser pointer • <kbd>V</kbd> ទំព័រសៀវភៅ • <kbd>G</kbd> ស្លាយទាំងអស់</p>
+     <p><kbd>D</kbd> 🖊 ក្ដារខៀន (សរសេរ/វាយអក្សរ) • <kbd>L</kbd> Laser pointer • <kbd>V</kbd> ទំព័រសៀវភៅ • <kbd>G</kbd> ស្លាយទាំងអស់</p>
      <p><kbd>I</kbd> / <kbd>Tab</kbd> បើក/បិទការណែនាំសម្រាប់គ្រូ 📋</p>
      <p><kbd>A</kbd> ចាក់/ផ្អាកសំឡេង • <kbd>S</kbd> អានពាក្យ • <kbd>លេខ</kbd>+<kbd>Enter</kbd> ទៅស្លាយ</p>
      <p class="m">Presenter remote (Logitech R400, Spotlight, Norwii…) ប្រើ PageUp/PageDown/B ដែលកម្មវិធីស្គាល់ស្រាប់។ ចុចលើស្លាយ = បន្ទាប់ • ចុចកណ្តុរស្តាំ = ថយក្រោយ</p>

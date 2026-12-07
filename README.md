@@ -20,4 +20,4 @@
 ## 🔐 សុវត្ថិភាព
 គណនីការពារកម្រិតថ្នាក់រៀន។ អ្នកណាមានតំណចូលថ្នាក់ អាចមើលទិន្នន័យថ្នាក់បាន — កុំផ្សព្វផ្សាយជាសាធារណៈ។
 
-Font: Kantumruy Pro (SIL OFL) • QR: qrcode-generator (MIT, Kazuhiko Arase)
+Font: Kantumruy Pro (SIL OFL) • Andika — font អក្សរអង់គ្លេសលើក្ដារខៀន (SIL OFL) • QR: qrcode-generator (MIT, Kazuhiko Arase)
