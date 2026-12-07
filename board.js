@@ -10,7 +10,25 @@
 //  • ផ្លូវកាត់៖ V ជ្រើស  P ប៊ិច  H ហាយឡាយ  T អក្សរ  E ជ័រលុប  Ctrl+Z / Ctrl+Y  Esc បិទ  (D បើកពេលបញ្ចាំងស្លាយ)
 // =====================================================================
 (function(){
-const FONT = '"Andika","Kantumruy Pro","Noto Sans Khmer","Khmer UI",sans-serif';
+const KH = '"Kantumruy Pro","Noto Sans Khmer","Khmer UI"', EN = '"Andika"';
+// [id, font-family, ឈ្មោះ, កំណត់ចំណាំ]  — Font អង់គ្លេសប្រើ Kantumruy សម្រាប់អក្សរខ្មែរ • Font ខ្មែរមានអក្សរឡាតាំងរបស់ខ្លួន
+const FONTS = [
+  ['andika',  `"Andika",${KH},sans-serif`,            'Andika',           'សិស្សមើលមិនច្រលំ (a g I l 1)'],
+  ['playpen', `"Playpen Sans",${KH},sans-serif`,      'Playpen Sans',     'សរសេរដៃ'],
+  ['edu',     `"Edu SA Beginner",${KH},cursive`,      'Edu SA Beginner',  'សរសេរដៃបែបសាលា'],
+  ['patrick', `"Patrick Hand",${KH},cursive`,         'Patrick Hand',     'សរសេរដៃ ដីស'],
+  ['comic',   `"Comic Neue",${KH},sans-serif`,        'Comic Neue',       'កុមារ រីករាយ'],
+  ['lexend',  `"Lexend",${KH},sans-serif`,            'Lexend',           'ច្បាស់ ងាយអាន'],
+  ['kantum',  `${KH},${EN},sans-serif`,               'Kantumruy Pro',    'ខ្មែរ ស្អាតទំនើប'],
+  ['btb',     `"Battambang",${EN},sans-serif`,        'Battambang',       'ខ្មែរ ដូចសៀវភៅ'],
+  ['nserif',  `"Noto Serif Khmer",${EN},serif`,       'Noto Serif Khmer', 'ខ្មែរ មានក្បាច់'],
+  ['fhand',   `"Fasthand",${EN},cursive`,             'Fasthand',         'ខ្មែរ សរសេរដៃ'],
+  ['moul',    `"Moul",${EN},serif`,                   'Moul',             'ខ្មែរ ចំណងជើង'],
+  ['koulen',  `"Koulen",${EN},sans-serif`,            'Koulen',           'ខ្មែរ ក្រាស់'],
+];
+const FMAP = Object.fromEntries(FONTS.map(f=>[f[0],f]));
+const famOf = f => (FMAP[f]||FONTS[0])[1];
+const FONT = FONTS[0][1];
 const BGS = [['white','⬜','ក្ដារស'],['black','🟩','ក្ដារខៀន'],['lines','📝','បន្ទាត់សរសេរ'],['grid','▦','ក្រឡា']];
 const COLS = {light:['#111827','#dc2626','#2563eb','#16a34a','#ea580c','#7c3aed'], dark:['#ffffff','#fde047','#f9a8d4','#7dd3fc','#86efac','#fdba74']};
 const SIZES = [[40,'S'],[64,'M'],[96,'L'],[140,'XL']];
@@ -22,7 +40,7 @@ const dark = bg => bg==='black';
 // the board is saved by itself on this device and opens again next time (see 💾 below)
 const pages = [newPage('white')];
 let pi = 0;
-const st = {tool:'pen', color:'#111827', wi:1, size:64, trace:false, bold:false};
+const st = {tool:'pen', color:'#111827', wi:1, size:64, trace:false, bold:false, font:'andika'};
 let el=null, area, cBg, cImg, cInk, cLive, xBg, xImg, xInk, xLive, ro=null, dpr=1, Wd=0, Ht=0;
 let draw=null, drag=null, ed=null;
 const scratch = document.createElement('canvas').getContext('2d');
@@ -34,16 +52,19 @@ function col(c){ const d=dark(pg().bg), from=COLS[d?'light':'dark'], i=from.inde
 
 /* ---------- font metrics (so text sits exactly on the 4 writing lines) ---------- */
 const MC = {};
-function met(size, bold){
-  const k=size+'|'+(bold?1:0); if(MC[k]) return MC[k];
-  scratch.font = fontOf(size,bold);
+function met(size, bold, f){
+  const k=size+'|'+(bold?1:0)+'|'+(f||''); if(MC[k]) return MC[k];
+  scratch.font = fontOf(size,bold,f);
   const H=scratch.measureText('H'), x=scratch.measureText('x'), g=scratch.measureText('gjpqy');
   const m = {asc:H.actualBoundingBoxAscent||size*.7, xh:x.actualBoundingBoxAscent||size*.5, de:g.actualBoundingBoxDescent||size*.25,
              fA:H.fontBoundingBoxAscent||size*.95, fD:H.fontBoundingBoxDescent||size*.3};
-  if(document.fonts && document.fonts.check(fontOf(size,bold))) MC[k]=m;
+  if(document.fonts && document.fonts.check(fontOf(size,bold,f),'Aក')) MC[k]=m; else need(fontOf(size,bold,f));
   return m;
 }
-const fontOf = (s,b) => `${b?700:400} ${s}px ${FONT}`;
+const fontOf = (s,b,f) => `${b?700:400} ${s}px ${famOf(f)}`;
+// a font is downloaded only when it is first used → draw again when it arrives
+const NEED = new Set();
+function need(font){ if(!document.fonts || NEED.has(font)) return; NEED.add(font); document.fonts.load(font,'Aaក').then(()=>{ for(const k in MC) delete MC[k]; render(); place(); }).catch(()=>{}); }
 function rows(L){ const m=met(L), gap=Math.round(L*.55), P=Math.round(m.asc+m.de+gap); return {m, gap, P, b0:Math.round(gap/2+m.asc)}; }
 const snapY = (y, L) => { const r=rows(L); return r.b0 + Math.max(0, Math.floor(y/r.P))*r.P; };
 const snapB = (y, L) => { const r=rows(L); return r.b0 + Math.max(0, Math.round((y-r.b0)/r.P))*r.P; };
@@ -104,7 +125,7 @@ function bar(){
     <div class="wb-g wb-cols">${cols.map(c=>`<button class="wb-c${st.color===c?' on':''}" style="--c:${c}" onclick="Board.color('${c}')" title="${c}"></button>`).join('')}
       <label class="wb-c wb-pick${cols.includes(st.color)?'':' on'}" title="ពណ៌ផ្សេងទៀត" style="--c:${st.color}"><input type="color" value="${st.color}" oninput="Board.color(this.value,1)"></label></div>
     <div class="wb-g wb-ws">${WIDTHS.map((w,i)=>`<button class="wb-w${st.wi===i?' on':''}" onclick="Board.width(${i})" title="កម្រាស់"><i style="width:${w+3}px;height:${w+3}px"></i></button>`).join('')}</div>
-    <div class="wb-g wb-txt">${SIZES.map(s=>`<button class="wb-s${st.size===s[0]?' on':''}" onclick="Board.tsize(${s[0]})" title="ទំហំអក្សរ ${s[0]}px">${s[1]}</button>`).join('')}
+    <div class="wb-g wb-txt"><button class="wb-s wb-fbtn${fontOpen?' on':''}" onclick="Board.fontMenu()" title="ប្ដូរ Font" style="font-family:${esc(famOf(curFont()))}">Aa<small>${esc(FMAP[curFont()][2])}</small>▾</button>${fontOpen?`<div class="wb-fmenu">${FONTS.map(f=>`<button class="${f[0]===curFont()?'on':''}" onclick="Board.font('${f[0]}')"><b style="font-family:${esc(f[1])}">Apple ក្ដារខៀន</b><small>${esc(f[2])} • ${esc(f[3])}</small></button>`).join('')}</div>`:''}${SIZES.map(s=>`<button class="wb-s${st.size===s[0]?' on':''}" onclick="Board.tsize(${s[0]})" title="ទំហំអក្សរ ${s[0]}px">${s[1]}</button>`).join('')}
       <button class="wb-s wb-bold${st.bold?' on':''}" onclick="Board.bold()" title="អក្សរដិត">B</button>
       <button class="wb-s wb-trace${st.trace?' on':''}" onclick="Board.trace()" title="អក្សរចំណុច សម្រាប់សិស្សគូសតាម">◌Aa</button></div>
     <div class="wb-g"><button class="wb-b" onclick="Board.undo()" title="ថយក្រោយ (Ctrl+Z)" ${p.ops.length?'':'disabled'}>↶</button><button class="wb-b" onclick="Board.redo()" title="ធ្វើវិញ (Ctrl+Y)" ${p.redo.length?'':'disabled'}>↷</button><button class="wb-b" onclick="Board.clear()" title="លុបទាំងអស់ (ថយក្រោយវិញបាន)">🗑</button></div>`;
@@ -115,6 +136,12 @@ function setColor(c, fromPicker){ st.color=c; if(sel){ modSel(o=>{ o.c=c; }); } 
 function setWidth(i){ st.wi=i; if(st.tool==='text') st.tool='pen'; bar(); }
 function setSize(s){ st.size=s; const p=pg(); if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.s=s; }); bar(); return; } if(p.bg==='lines'){ p.line=s; renderBg(); }
   if(ed){ ed.o.s=s; if(p.bg==='lines') ed.o.y=snapB(ed.o.y,s); place(); } if(st.tool!=='text') st.tool='text'; bar(); }
+let fontOpen=false;
+function curFont(){ const t=sel && sel.ops.filter(o=>o.t==='x'); return (t&&t.length ? t[0].f : ed ? ed.o.f : st.font) || 'andika'; }
+function fontMenu(v){ fontOpen = v==null ? !fontOpen : v; if(fontOpen && st.tool!=='text' && !(sel&&sel.ops.some(o=>o.t==='x'))) st.tool='text'; bar(); }
+function setFont(id){ st.font=id; fontOpen=false; need(fontOf(64,0,id)); need(fontOf(64,1,id));
+  if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.f=id; }); bar(); return; }
+  if(ed){ ed.o.f=id; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
 function setBold(){ st.bold=!st.bold; if(sel && sel.ops.some(o=>o.t==='x')){ modSel(o=>{ if(o.t==='x') o.b=st.bold; }); bar(); return; } if(ed){ ed.o.b=st.bold; place(); } if(st.tool!=='text') st.tool='text'; bar(); }
 function setTrace(){ st.trace=!st.trace; if(ed) ed.o.tr=st.trace; if(st.tool!=='text') st.tool='text'; bar(); }
 function setBg(b){
@@ -159,13 +186,13 @@ function drawStroke(x,o){
 }
 function drawText(x,o){
   const L=o.txt.split('\n'), lh=lineH(o), dx=o._dx||0, dy=o._dy||0;
-  x.save(); x.font=fontOf(o.s,o.b); x.textBaseline='alphabetic'; x.fillStyle=x.strokeStyle=col(o.c);
+  x.save(); x.font=fontOf(o.s,o.b,o.f); if(document.fonts && !document.fonts.check(x.font,'Aក')) need(x.font); x.textBaseline='alphabetic'; x.fillStyle=x.strokeStyle=col(o.c);
   let w=0;
   L.forEach((t,i)=>{ const X=o.x+dx, Y=o.y+dy+i*lh; w=Math.max(w,x.measureText(t).width);
     if(o.tr){ x.globalAlpha=.13; x.fillText(t,X,Y); x.globalAlpha=1; x.setLineDash([Math.max(2,o.s*.05),Math.max(3,o.s*.07)]); x.lineCap='round'; x.lineWidth=Math.max(1.5,o.s*.028); x.strokeText(t,X,Y); x.setLineDash([]); }
     else x.fillText(t,X,Y); });
   x.restore();
-  const m=met(o.s,o.b); o._bb=[o.x-6, o.y-m.asc-8, o.x+w+6, o.y+(L.length-1)*lh+m.de+8];
+  const m=met(o.s,o.b,o.f); o._bb=[o.x-6, o.y-m.asc-8, o.x+w+6, o.y+(L.length-1)*lh+m.de+8];
 }
 function render(){
   if(!el) return; xInk.clearRect(0,0,Wd,Ht); xImg.clearRect(0,0,Wd,Ht);
@@ -200,7 +227,7 @@ function hitAny(x,y){ const L=live();
     if(o.t==='img') continue; for(let j=1;j<o.p.length;j++) if(segD(x,y,o.p[j-1],o.p[j])<=r) return o; }
   for(let i=L.length-1;i>=0;i--){ const o=L[i]; if(o.t==='img'&&o._bb&&x>=o._bb[0]&&x<=o._bb[2]&&y>=o._bb[1]&&y<=o._bb[3]) return o; }   // pictures lie under the ink
   return null; }
-function select(list){ sel = list.length ? {ops:list, set:new Set(list)} : null; bar(); drawSel(); }
+function select(list){ const t1=list.find&&list.find(o=>o.t==='x'); if(t1&&t1.f) st.font=t1.f; sel = list.length ? {ops:list, set:new Set(list)} : null; bar(); drawSel(); }
 function deselect(){ if(!sel && !act) return; sel=null; T=null; if(act && act.m!=='band') act=null; if(el){ render(); bar(); } }
 function box(){ let b=[1e9,1e9,-1e9,-1e9]; sel.ops.forEach(o=>{ const q=o._bb; if(!q) return; b=[Math.min(b[0],q[0]),Math.min(b[1],q[1]),Math.max(b[2],q[2]),Math.max(b[3],q[3])]; });
   if(T){ const a=xfP(b[0],b[1]), c=xfP(b[2],b[3]); b=[a[0],a[1],c[0],c[1]]; } return b; }
@@ -231,7 +258,7 @@ function nudge(dx,dy){ if(!sel) return; T={k:1, dx, dy, ax:0, ay:0}; commitT(); 
 function editSel(){ if(sel && sel.ops.length===1 && sel.ops[0].t==='x'){ const o=sel.ops[0]; sel=null; startEdit(o); } }
 
 function down(e){
-  e.preventDefault(); const P=pos(e), [x,y]=P; ptrs.set(e.pointerId,P);
+  e.preventDefault(); if(fontOpen) fontMenu(false); const P=pos(e), [x,y]=P; ptrs.set(e.pointerId,P);
   if(ptrs.size===2 && sel && (!act || act.m==='move' || act.m==='scale')){   // ✌️ two fingers → pinch to resize
     const [A,B]=[...ptrs.values()]; T={k:1,dx:0,dy:0,ax:(A[0]+B[0])/2,ay:(A[1]+B[1])/2};
     act={m:'pinch', d0:Math.max(10,Math.hypot(A[0]-B[0],A[1]-B[1])), c0:[T.ax,T.ay]}; try{ cLive.setPointerCapture(e.pointerId); }catch(_){} render(); return; }
@@ -288,9 +315,9 @@ function up(e){
 /* ---------- typing ---------- */
 function startEdit(old, x, y){
   deselect(); const p=pg(); let o;
-  if(old){ o={t:'x', x:old.x, y:old.y, s:old.s, c:old.c, b:old.b, tr:old.tr, txt:old.txt}; st.color=old.c; st.size=old.s; st.bold=!!old.b; st.trace=!!old.tr; }
-  else { const s = p.bg==='lines' ? p.line : st.size, m=met(s,st.bold);
-    o={t:'x', x:Math.round(x), y:Math.round(p.bg==='lines' ? snapY(y,s) : y+m.asc*.5), s, c:st.color, b:st.bold, tr:st.trace, txt:''}; }
+  if(old){ o={t:'x', x:old.x, y:old.y, s:old.s, c:old.c, b:old.b, tr:old.tr, f:old.f, txt:old.txt}; st.font=old.f||'andika'; st.color=old.c; st.size=old.s; st.bold=!!old.b; st.trace=!!old.tr; }
+  else { const s = p.bg==='lines' ? p.line : st.size, m=met(s,st.bold,st.font);
+    o={t:'x', x:Math.round(x), y:Math.round(p.bg==='lines' ? snapY(y,s) : y+m.asc*.5), s, c:st.color, b:st.bold, tr:st.trace, f:st.font, txt:''}; }
   const ta=document.createElement('textarea'); ta.className='wb-ta'; ta.spellcheck=false; ta.setAttribute('autocapitalize','off'); ta.setAttribute('autocomplete','off');
   ta.value=o.txt; area.appendChild(ta);
   ed={o, old, ta}; place(); bar(); render();
@@ -300,16 +327,16 @@ function startEdit(old, x, y){
   const fo=()=>{ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); }; fo(); setTimeout(fo,0);
 }
 function place(){
-  if(!ed) return; const o=ed.o, ta=ed.ta, m=met(o.s,o.b), lh=lineH(o), L=(o.txt||' ').split('\n');
-  scratch.font=fontOf(o.s,o.b); const w=Math.max(o.s*.6, ...L.map(t=>scratch.measureText(t).width));
+  if(!ed) return; const o=ed.o, ta=ed.ta, m=met(o.s,o.b,o.f), lh=lineH(o), L=(o.txt||' ').split('\n');
+  scratch.font=fontOf(o.s,o.b,o.f); const w=Math.max(o.s*.6, ...L.map(t=>scratch.measureText(t).width));
   const off=(lh-(m.fA+m.fD))/2+m.fA;   // where the browser puts the baseline inside one line box
-  Object.assign(ta.style,{font:fontOf(o.s,o.b), lineHeight:lh+'px', color:o.c, left:(o.x-4)+'px', top:(o.y-off-4)+'px', width:(w+o.s*.7+8)+'px', height:(L.length*lh+8)+'px'});
+  Object.assign(ta.style,{font:fontOf(o.s,o.b,o.f), lineHeight:lh+'px', color:o.c, left:(o.x-4)+'px', top:(o.y-off-4)+'px', width:(w+o.s*.7+8)+'px', height:(L.length*lh+8)+'px'});
 }
 function commitEdit(){
   if(!ed) return; const {o,old,ta}=ed; ed=null; ta.remove(); const p=pg();
   o.txt=o.txt.replace(/\s+$/,'');
   if(old){ const at=p.ops.indexOf(old);
-    if(at<0 || o.txt===old.txt && o.c===old.c && o.s===old.s && !!o.b===!!old.b && !!o.tr===!!old.tr){ render(); bar(); return; }
+    if(at<0 || o.txt===old.txt && o.c===old.c && o.s===old.s && !!o.b===!!old.b && !!o.tr===!!old.tr && (o.f||'andika')===(old.f||'andika')){ render(); bar(); return; }
     p.ops.splice(at,1); if(o.txt){ o.rep=old; o.at=at; push(o); } else { const del={t:'x',x:0,y:-9999,s:1,c:'#000',txt:'',rep:old,at}; push(del); } return; }
   if(o.txt) push(o); else { render(); bar(); }
 }
@@ -459,7 +486,7 @@ addEventListener('keydown', e=>{
   if(sel && (k==='-'||k==='_')){ e.preventDefault(); scaleSel(1/1.1); return; }
   const map={v:'sel',p:'pen',h:'hl',t:'text',e:'eraser'};
   if(map[k.toLowerCase()]){ e.preventDefault(); setTool(map[k.toLowerCase()]); return; }
-  if(k==='Escape'){ e.preventDefault(); if(el.querySelector('#wbPanel')){ panelClose(); return; } if(sel){ deselect(); return; } close(); return; }
+  if(k==='Escape'){ e.preventDefault(); if(fontOpen){ fontMenu(false); return; } if(el.querySelector('#wbPanel')){ panelClose(); return; } if(sel){ deselect(); return; } close(); return; }
   if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'){ e.preventDefault(); page(1); return; }
   if(k==='PageUp'||k==='ArrowLeft'||k==='ArrowUp'){ e.preventDefault(); page(-1); return; }
 }, true);
@@ -467,5 +494,5 @@ addEventListener('keydown', e=>{
 addEventListener('paste', e=>{ if(!el) return; const t=e.target; if(t && t.tagName==='TEXTAREA' && el.contains(t)) return;
   const fs=[...(e.clipboardData&&e.clipboardData.files||[])]; if(fs.length){ e.preventDefault(); addImages(fs); } });
 
-window.Board = { image:pickImages, panel, panelClose, newBoard, openBoard, renameId, delBoard, rename, exportFile, importFile, save:()=>{ lastSig=''; return saveNow(); }, editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
+window.Board = { font:setFont, fontMenu:()=>fontMenu(), image:pickImages, panel, panelClose, newBoard, openBoard, renameId, delBoard, rename, exportFile, importFile, save:()=>{ lastSig=''; return saveNow(); }, editSel, delSel, scaleSel, open, close, isOpen, tool:setTool, color:setColor, width:setWidth, tsize:setSize, bold:setBold, trace:setTrace, bg:setBg, page, addPage, undo, redo, clear, png };
 })();

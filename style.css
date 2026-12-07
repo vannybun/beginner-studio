@@ -1,5 +1,28 @@
 /* ===================== Beginner English Studio — style ===================== */
 /* Khmer font: Kantumruy Pro (SIL OFL) — bundled in /fonts for offline use */
+@font-face{font-family:"Playpen Sans";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/playpen-sans-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Playpen Sans";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/playpen-sans-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Edu SA Beginner";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/edu-sa-beginner-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Edu SA Beginner";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/edu-sa-beginner-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Comic Neue";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/comic-neue-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Comic Neue";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/comic-neue-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Patrick Hand";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/patrick-hand-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Lexend";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/lexend-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Lexend";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/lexend-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Battambang";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/battambang-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Battambang";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/battambang-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Battambang";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/battambang-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Battambang";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/battambang-khmer-700.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Noto Serif Khmer";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/noto-serif-khmer-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Noto Serif Khmer";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/noto-serif-khmer-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Noto Serif Khmer";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/noto-serif-khmer-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Noto Serif Khmer";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/wb/noto-serif-khmer-khmer-700.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Fasthand";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/fasthand-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Fasthand";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/fasthand-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Moul";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/moul-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Moul";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/moul-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
+@font-face{font-family:"Koulen";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/koulen-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Koulen";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/wb/koulen-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
 @font-face{font-family:"Andika";font-style:normal;font-weight:400;font-display:swap;src:local("Andika"),url("fonts/Andika-latin-400.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212;}
 @font-face{font-family:"Andika";font-style:normal;font-weight:700;font-display:swap;src:local("Andika Bold"),url("fonts/Andika-latin-700.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212;}
 @font-face{font-family:"Kantumruy Pro";font-style:normal;font-weight:400;font-display:swap;src:local("Kantumruy Pro"),url("fonts/KantumruyPro-khmer-400.woff2") format("woff2");unicode-range:U+1780-17FF,U+19E0-19FF,U+200C-200D,U+25CC;}
@@ -2107,7 +2130,15 @@ body.wb-open{overflow:hidden}
 #wb .wb-s{min-width:36px;height:36px;border-radius:10px;border:0;background:transparent;font:700 15px "Andika",var(--en);cursor:pointer;color:#0f172a;padding:0 6px}
 #wb .wb-s.on{background:#0f766e;color:#fff}
 #wb .wb-trace{font-weight:400;letter-spacing:.5px}
-#wb .wb-txt{display:none}
+#wb .wb-txt{display:none;position:relative}
+#wb .wb-fbtn{display:flex;align-items:center;gap:5px;font-size:17px!important;font-weight:400!important;padding:0 9px!important}
+#wb .wb-fbtn small{font:600 11.5px var(--kh);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wb .wb-fmenu{position:absolute;bottom:calc(100% + 10px);left:0;z-index:30;width:330px;max-width:calc(100vw - 20px);max-height:min(62vh,520px);overflow:auto;background:#fff;border-radius:16px;box-shadow:0 14px 40px rgba(15,23,42,.28);padding:6px;display:flex;flex-direction:column;gap:2px}
+#wb .wb-fmenu button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;border:0;background:transparent;border-radius:11px;padding:7px 11px;cursor:pointer;color:#0f172a}
+#wb .wb-fmenu button:hover{background:#f1f5f9}
+#wb .wb-fmenu button.on{background:#ccfbf1;box-shadow:inset 0 0 0 2px #14b8a6}
+#wb .wb-fmenu b{font-size:24px;font-weight:400;line-height:1.35}
+#wb .wb-fmenu small{font:12px var(--kh);color:#64748b}
 #wb.t-text .wb-txt{display:flex}
 #wb.t-text .wb-ws{display:none}
 #wb.has-tsel .wb-txt{display:flex}
