@@ -7,7 +7,7 @@
 // =====================================================================
 (function(){
 window.IS_WEB = true; document.documentElement.classList.add('is-web'); document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('is-web')); if(document.body) document.body.classList.add('is-web');
-const VER='2026.12.07e';
+const VER='2026.12.07f';
 const FILES=['tts.js','qrcode.js','tracks.js','data.js','wordlist.js','lessons.js','slides.js','book.js','class.js','rank.js','chat.js','notify.js','exam.js','worksheet.js','track.js','qrscan.js','auth.js','ctx.js','voice.js','lessonex.js','sg-courses.js','course.js','levelup.js','rich.js','games.js','board.js','sig.js','cert.js','money.js','pending.js','app.js','online.js'];
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const CK='bs-cloud', PREFIX='beginner-studio', CHUNK=300000;
@@ -111,6 +111,48 @@ function merge(b,l,r){
   return l;
 }
 
+/* ---------- 🛡 student progress only grows ----------
+   A phone that starts with empty progress (new phone, cleared browser, shared phone…) must never erase
+   finished lessons, level tests, exercises or money already in the Cloud. Everything in these fields only
+   ever goes up in the app (best scores, finished sections, money earned), so the Cloud copy and the phone
+   copy are joined: lists are combined, numbers keep the bigger value, money totals add up the entries
+   that only one side has. Settings (voice, speed, current unit …) still follow the phone. */
+const GROW=['sec','level','quiz','known','listened','ex','money','act','tracks'];
+const ntype = x => Array.isArray(x)?'a':isObj(x)?'o':typeof x;
+function grow(a,b){
+  if(a===undefined) return b; if(b===undefined) return a;
+  if(ntype(a)!==ntype(b)) return a;
+  if(Array.isArray(a)){ const seen=new Set(a.map(idOf)), o=a.slice(); b.forEach(x=>{ if(!seen.has(idOf(x))) o.push(x); }); return o; }
+  if(isObj(a)){ const o={}; new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>{ o[k]=grow(a[k],b[k]); }); return o; }
+  if(typeof a==='number') return Math.max(a,b);
+  if(typeof a==='boolean') return a||b;
+  return a;
+}
+const byTs = (x,y) => (y[0]||0)-(x[0]||0);
+function growMoney(l,r){
+  if(!isObj(l)) return r; if(!isObj(r)) return l;
+  const o=grow(l,r), lk=new Set((l.log||[]).map(x=>J(x))), rk=new Set((r.log||[]).map(x=>J(x)));
+  const only=(A,K)=>(A||[]).filter(x=>!K.has(J(x)));
+  const sum=A=>A.reduce((t,x)=>t+(+x[1]||0),0), mon=x=>{ const d=new Date(x[0]); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+  const lo=only(l.log,rk), ro=only(r.log,lk);
+  o.t=Math.max((l.t||0)+sum(ro), (r.t||0)+sum(lo));                        // money earned on either side is counted once
+  o.m={}; new Set([...Object.keys(l.m||{}),...Object.keys(r.m||{})]).forEach(m=>{ o.m[m]=Math.max(((l.m||{})[m]||0)+sum(ro.filter(x=>mon(x)===m)), ((r.m||{})[m]||0)+sum(lo.filter(x=>mon(x)===m))); });
+  o.log=(o.log||[]).sort(byTs).slice(0,150);
+  return o;
+}
+function growProg(local, remote){
+  if(!isObj(local) || !isObj(remote)) return local;
+  const o={...local};
+  GROW.forEach(f=>{ if(!(f in remote)) return;
+    if(f==='money') o.money=growMoney(local.money, remote.money);
+    else if(f==='act'){ const a=grow(local.act, remote.act); if(a&&Array.isArray(a.ev)) a.ev=a.ev.sort(byTs).slice(0,200); o.act=a; }
+    else o[f]=grow(local[f], remote[f]); });
+  Object.keys(remote).forEach(f=>{ if(!(f in o)) o[f]=remote[f]; });          // e.g. profile photo, certificates
+  return o;
+}
+const isProg = k => k.startsWith(PROG);
+const progSize = P => { try{ const S=JSON.parse(P); return Object.values(S.sec||{}).reduce((t,a)=>t+(a||[]).length,0) + Object.keys(S.level||{}).length + Object.keys((S.money||{}).got||{}).length; }catch(e){ return 0; } };
+
 /* ---------- push queue ---------- */
 const BASE={}, N={}, Q=new Map(); let timer=null, busy=false;
 function allowed(k){
@@ -131,8 +173,12 @@ async function flush(){
     for(const k of keys){ if(!allowed(k)){ pendSet(k,0); continue; }
       const local=_get.call(localStorage,k);
       const rem=await fetchOne(k); let out=local;
+      if(isProg(k) && local==null && rem.v!=null){ BASE[k]=null; pendSet(k,0); continue; }   // 🛡 never delete a student's progress from the Cloud
       if(local!=null && rem.v!=null && rem.v!==local){ try{ out=J(merge(JSON.parse(BASE[k]||'null'),JSON.parse(local),JSON.parse(rem.v))); }catch(e){ out=local; } }
+      if(isProg(k) && out!=null && rem.v!=null){ try{ out=J(growProg(JSON.parse(out),JSON.parse(rem.v))); }catch(e){} }
       if(out!==rem.v) await writeOne(k,out,rem.n);
+      if(isProg(k) && out!==local && progSize(out)>progSize(local) && !Q.has(k)){   // this phone was missing progress → give it back to the app now
+        _set.call(localStorage,k,out); BASE[k]=out; try{ window.dispatchEvent(new CustomEvent('cloud-key',{detail:k})); }catch(e){} BASE[k]=_get.call(localStorage,k); pendSet(k,0); continue; }
       BASE[k]=local; if(!Q.has(k)) pendSet(k,0);   // what this app has seen: our own removals since now count as deletions, others' additions stay
     }
     setStatus('ok');

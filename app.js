@@ -37,6 +37,12 @@ function save(){ try{
   if(PKEY){ let old={}; try{ old=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}; }catch(e){} localStorage.setItem(PKEY, JSON.stringify(XKEY?{...old, ...P}:P)); }
   localStorage.setItem(KEY, JSON.stringify(base)); if(XKEY) localStorage.setItem(XKEY, JSON.stringify(X));
 }catch(e){} }
+/* 🛡 Cloud gave back progress this phone was missing (sync.js «progress only grows») → use it right away */
+window.addEventListener('cloud-key', e=>{ const k=e.detail; if(k!==KEY && k!==XKEY) return;
+  try{ const v=JSON.parse(localStorage.getItem(k)||'{}');
+    Object.keys(v).forEach(f=>{ if(k===KEY && XKEY && UNIT_F.includes(f)) return; if(k===XKEY && !UNIT_F.includes(f)) return; if(PKEY && PERS_F.includes(f)) return; S[f]=v[f]; });
+    if(!document.getElementById('exam') && !document.getElementById('wsRun') && typeof render==='function') render();
+    if(typeof toast==='function') toast('☁️ បានយកវឌ្ឍនភាពរៀនរបស់អ្នកមកវិញ'); }catch(_){} });
 /* 💰 លុយ (រៀល) — រកបានពីការរៀន និងធ្វើលំហាត់ (សិស្សតែប៉ុណ្ណោះ; id នីមួយៗទទួលបានតែម្តង) */
 const RIEL = n => Math.round(n||0).toLocaleString('en-US')+'៛';
 /* 👩‍🏫 a teacher learning in «🎓 មើលជាសិស្ស» earns too — into their own store (→ 💰 កាបូបគ្រូ), never the shared staff progress */
