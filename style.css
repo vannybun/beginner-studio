@@ -2260,3 +2260,13 @@ body.wb-open{overflow:hidden}
 .hn-act{justify-content:center;gap:8px;margin-top:10px}
 .hn-big img{width:100%;border-radius:6px}
 @media(max-width:860px){ .hn-g{grid-template-columns:1fr} .hn-pv{position:static} }
+
+/* 📅 ផ្នែកពិន្ទុតាមខែ */
+.cl-colsnote{font-family:var(--kh);font-size:12px;padding:5px 10px;border-radius:999px;background:#f1f5f9;color:#475569}
+.cl-colsnote.own{background:#fef3c7;color:#92400e;box-shadow:inset 0 0 0 1px #fcd34d}
+.cl-cscope{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.cl-cscope label{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font-family:var(--kh)}
+.cl-cscope label span{font-size:12px;color:var(--mute)}
+.cl-cscope label.on{background:#f0fdfa;box-shadow:inset 0 0 0 2px var(--teal)}
+.cl-ccopy{gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+@media(max-width:560px){ .cl-cscope{grid-template-columns:1fr} }

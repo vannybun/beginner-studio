@@ -29,8 +29,8 @@ function collect(c, s){
   const last=Math.max(A.last||0, u&&u.last||0, ...ex.map(r=>r.ts), 0) || null;
   const status = !last ? 'never' : now-last<3*DAY ? 'ok' : now-last<8*DAY ? 'warn' : 'risk';
   // monthly score: latest month with data
-  const mt=c.cols.reduce((a,x)=>a+(+x.max||0),0); const ms=Object.keys(c.scores||{}).filter(m=>c.scores[m][s.id]).sort(); let monthPct=null, month=null;
-  if(ms.length){ month=ms[ms.length-1]; const r=c.scores[month][s.id]; let t=0; c.cols.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)) t+=v; }); monthPct=mt?Math.round(t/mt*100):null; }
+  const ms=Object.keys(c.scores||{}).filter(m=>c.scores[m][s.id]).sort(); let monthPct=null, month=null;
+  if(ms.length){ month=ms[ms.length-1]; const m=month, CL=((c.colsM&&c.colsM[m]&&c.colsM[m].length)?c.colsM[m]:c.cols), mt=CL.reduce((a,x)=>a+(+x.max||0),0); const r=c.scores[month][s.id]; let t=0; CL.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)) t+=v; }); monthPct=mt?Math.round(t/mt*100):null; }
   // per unit
   const units=UNITS.map(U=>{ const kw=(known[U.n]||[]).length, tt=TRACKS.filter(t=>t.unit===U.n), tl=tt.filter(t=>listened[t.id]).length;
     const parts=[kw/U.vocab.length, tt.length?tl/tt.length:0, (quiz[U.n]||0)/100, exBest[U.n]?exBest[U.n].pct/100:0];

@@ -108,17 +108,18 @@ function results(id){
 /* ➡️ worksheet scores → class monthly scores (like the exam import) • several worksheets = average % */
 function toScores(id){ const a=W.list.find(x=>x.id===id); if(!a) return; const c=classes().find(x=>x.id===a.cls); if(!c) return toast('រកថ្នាក់មិនឃើញ');
   const D=window.Class&&Class.data(); const L=W.list.filter(x=>x.cls===c.id&&x.mode==='do').sort((x,y)=>y.ts-x.ts), mk=new Date(a.ts).toISOString().slice(0,7);
-  const col=(c.cols||[]).find(x=>x.id==='hw')||(c.cols||[])[0];
+  const CL0=(window.Class&&Class._cols&&Class._cols(c,(D&&D.month)||mk))||c.cols||[], col=CL0.find(x=>x.id==='hw')||CL0[0];
   modal(`<h3>➡️ ដាក់ពិន្ទុកិច្ចការចូលពិន្ទុប្រចាំខែ</h3>
     <p class="km">🏫 ថ្នាក់ «${esc(c.name)}» • ខែ <input type="month" id="wsM" class="cl-in" value="${(D&&D.month)||mk}"></p>
-    <p class="km">ផ្នែកពិន្ទុ <select id="wsCol" class="cl-in">${(c.cols||[]).map(x=>`<option value="${x.id}" ${col&&x.id===col.id?'selected':''}>${esc(x.n)} (/${x.max})</option>`).join('')}</select></p>
+    <p class="km">ផ្នែកពិន្ទុ <select id="wsCol" class="cl-in">${CL0.map(x=>`<option value="${x.id}" data-n="${esc(x.n)}" ${col&&x.id===col.id?'selected':''}>${esc(x.n)} (/${x.max})</option>`).join('')}</select></p>
     <p class="km" style="margin-bottom:4px">📄 សន្លឹកលំហាត់ដែលយកមកគិត <small class="note">(ជ្រើសច្រើន = យកភាគរយមធ្យម)</small></p>
     <div class="ws-pick">${L.map(x=>{ const n=new Set(W.results.filter(r=>r.wid===x.id).map(r=>r.sid)).size; return `<label><input type="checkbox" class="wsSel" value="${x.id}" ${x.id===id?'checked':''}> <b>${esc(x.ws.title)}</b> <small>${new Date(x.ts).toLocaleDateString('en-GB')} • ✅ ${n}/${c.students.length}</small></label>`; }).join('')}</div>
     <p class="km">យក <label><input type="radio" name="wsPick" value="best" checked> ពិន្ទុខ្ពស់បំផុត</label> <label><input type="radio" name="wsPick" value="last"> ពិន្ទុចុងក្រោយ</label></p>
     <label class="km"><input type="checkbox" id="wsZero"> សិស្សដែលមិនបានធ្វើ = 0 ពិន្ទុ <small class="note">(បើមិនធីក = រំលង មិនប៉ះពិន្ទុរបស់គេ)</small></label>
     <p class="note">ពិន្ទុប្តូរតាមសមាមាត្រ (ឧ. 8/10 សំណួរ → 8/10 ពិន្ទុ ឬ 40/50) • ពិន្ទុចាស់ក្នុងផ្នែកនោះនឹងត្រូវជំនួស</p>
     <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" onclick="WS.results('${id}')">↩ ត្រឡប់</button><button class="btn teal" onclick="WS.doScores('${c.id}')">✅ ដាក់ចូល</button></div>`); }
-function doScores(cid){ const D=Class.data(), c=D.classes.find(x=>x.id===cid), m=$('#wsM').value, col=c&&c.cols.find(x=>x.id===$('#wsCol').value);
+function doScores(cid){ const D=Class.data(), c=D.classes.find(x=>x.id===cid), m=$('#wsM').value, CL=c?((Class._cols&&Class._cols(c,m))||c.cols):[], sel=$('#wsCol'), col=CL.find(x=>x.id===sel.value)||CL.find(x=>x.n===(sel.selectedOptions[0]||{}).dataset?.n);
+  if(c&&m&&!col) return toast('ខែនេះមិនមានផ្នែកពិន្ទុនោះទេ — សូមជ្រើសផ្នែកផ្សេង ឬកែ ⚙️ ផ្នែកពិន្ទុ');
   const ids=[...document.querySelectorAll('.wsSel:checked')].map(x=>x.value), best=(document.querySelector('input[name=wsPick]:checked')||{}).value!=='last', zero=$('#wsZero').checked;
   if(!c||!col||!m) return; if(!ids.length) return toast('សូមជ្រើសសន្លឹកលំហាត់យ៉ាងហោចណាស់មួយ');
   let k=0; c.scores=c.scores||{}; const M=c.scores[m]=c.scores[m]||{};

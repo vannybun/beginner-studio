@@ -303,12 +303,12 @@ function renderMe(){
   const u=user(), {c,s}=studentOf(u);
   const X=(window.Exam&&Exam.data())||{results:[]}; const ex=X.results.filter(r=>r.sid===u.studentId || r.uid===u.id).sort((a,b)=>b.ts-a.ts);
   let months='';
-  if(c&&s){ const mt=c.cols.reduce((a,x)=>a+(+x.max||0),0); const ms=Object.keys(c.scores||{}).filter(m=>c.scores[m][s.id]).sort().reverse();
-    months = ms.map(m=>{ const r=c.scores[m][s.id]; let t=0; c.cols.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)) t+=v; }); const p=t/mt*100;
-      const all=c.students.map(x=>{ const rr=c.scores[m][x.id]; if(!rr) return null; let tt=0; c.cols.forEach(cc=>{ const v=parseFloat(rr[cc.id]); if(!isNaN(v)) tt+=v; }); return tt; }).filter(v=>v!=null).sort((a,b)=>b-a);
+  if(c&&s){ const CO=m=>((c.colsM&&c.colsM[m]&&c.colsM[m].length)?c.colsM[m]:c.cols), MT=m=>CO(m).reduce((a,x)=>a+(+x.max||0),0)||1; const ms=Object.keys(c.scores||{}).filter(m=>c.scores[m][s.id]).sort().reverse();
+    months = ms.map(m=>{ const mt=MT(m), CL=CO(m); const r=c.scores[m][s.id]; let t=0; CL.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)) t+=v; }); const p=t/mt*100;
+      const all=c.students.map(x=>{ const rr=c.scores[m][x.id]; if(!rr) return null; let tt=0; CL.forEach(cc=>{ const v=parseFloat(rr[cc.id]); if(!isNaN(v)) tt+=v; }); return tt; }).filter(v=>v!=null).sort((a,b)=>b-a);
       const rank=all.indexOf(t)+1; const [y,mm]=m.split('-');
       return `<div class="me-m"><div class="me-mh"><b>ខែ${['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'][+mm-1]} ${y}</b>${(c.share&&c.share.res)||role()!=='student'?`<span class="me-rank">${rank<=3?['🥇','🥈','🥉'][rank-1]:'🏅'} ចំណាត់ថ្នាក់ ${rank}/${all.length}</span>`:''}</div>
-        <div class="me-cols">${c.cols.map(x=>`<div><span>${esc(x.n)}</span><b>${r[x.id]??'—'}<small>/${x.max}</small></b></div>`).join('')}</div>
+        <div class="me-cols">${CL.map(x=>`<div><span>${esc(x.n)}</span><b>${r[x.id]??'—'}<small>/${x.max}</small></b></div>`).join('')}</div>
         <div class="me-tot"><span>សរុប ${+t.toFixed(2)} / ${mt}</span><div class="bar"><i style="width:${p}%"></i></div><b>${p.toFixed(1)}%</b></div></div>`; }).join('');
   }
   const prog=S; const totalW=UNITS.reduce((a,x)=>a+x.vocab.length,0), knownW=UNITS.reduce((a,x)=>a+((prog.known||{})[x.n]||[]).length,0);

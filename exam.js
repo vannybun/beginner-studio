@@ -471,13 +471,14 @@ function toScores(n){
   if(!c) return toast('សូមបង្កើតថ្នាក់ក្នុង 👥 ថ្នាក់រៀន ជាមុនសិន');
   modal(`<h3>➡️ បញ្ចូលពិន្ទុប្រឡង Unit ${n} ទៅពិន្ទុខែ</h3>
     <p class="km">ថ្នាក់ «${esc(c.name)}» • ខែ <input type="month" id="exM" class="cl-in" value="${D.month}"></p>
-    <p class="km">ផ្នែកពិន្ទុ <select id="exCol" class="cl-in">${c.cols.map(x=>`<option value="${x.id}" ${x.id==='test'?'selected':''}>${esc(x.n)} (/${x.max})</option>`).join('')}</select></p>
+    <p class="km">ផ្នែកពិន្ទុ <select id="exCol" class="cl-in">${((Class._cols&&Class._cols(c,D.month))||c.cols).map(x=>`<option value="${x.id}" data-n="${esc(x.n)}" ${x.id==='test'?'selected':''}>${esc(x.n)} (/${x.max})</option>`).join('')}</select></p>
     <p class="km">យក <label><input type="radio" name="exPick" value="best" checked> ពិន្ទុខ្ពស់បំផុត</label> <label><input type="radio" name="exPick" value="last"> ពិន្ទុចុងក្រោយ</label></p>
     <p class="note">ពិន្ទុត្រូវបានប្តូរតាមសមាមាត្រ (ឧ. 40/50 → 40/50 ឬ 8/10)។ សិស្សដែលឈ្មោះមិនត្រូវនឹងបញ្ជីថ្នាក់ នឹងត្រូវរំលង។</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">បោះបង់</button><button class="btn teal" onclick="Exam.doScores(${n})">✅ បញ្ចូល</button></div>`);
 }
 function doScores(n){
-  const D=Class.data(), c=D.classes.find(x=>x.id===D.cur), m=$('#exM').value, col=c.cols.find(x=>x.id===$('#exCol').value);
+  const D=Class.data(), c=D.classes.find(x=>x.id===D.cur), m=$('#exM').value, CL=(Class._cols&&Class._cols(c,m))||c.cols, sel=$('#exCol'), col=CL.find(x=>x.id===sel.value)||CL.find(x=>x.n===(sel.selectedOptions[0]||{}).dataset?.n);
+  if(!col) return toast('ខែនេះមិនមានផ្នែកពិន្ទុនោះទេ — សូមជ្រើសផ្នែកផ្សេង ឬកែ ⚙️ ផ្នែកពិន្ទុ');
   const best=(document.querySelector('input[name=exPick]:checked')||{}).value!=='last';
   const latest={}; X.results.filter(r=>r.n===n).sort((a,b)=>a.ts-b.ts).forEach(r=>{ const s=r.sid?c.students.find(x=>x.id===r.sid):c.students.find(x=>x.name===r.name||x.latin===r.name); if(s && (!best || !latest[s.id] || r.s>=latest[s.id].s)) latest[s.id]=r; });
   let k=0; Object.entries(latest).forEach(([sid,r])=>{ const M=c.scores[m]=c.scores[m]||{}, R=M[sid]=M[sid]||{}; R[col.id]=Math.round(r.s/r.t*col.max*10)/10; k++; });

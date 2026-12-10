@@ -74,7 +74,7 @@ function page(el, c, opt){
 }
 function resView(c, meSid){
   const ms=Class._months(c); if(!ms.length) return '<div class="rk-empty"><div>📭</div><p>មិនទាន់មានពិន្ទុប្រចាំខែ</p></div>';
-  const m=MON&&ms.includes(MON)?MON:ms[ms.length-1], R=Class._results(c,m), mt=Class._maxTotal(c);
+  const m=MON&&ms.includes(MON)?MON:ms[ms.length-1], R=Class._results(c,m), mt=Class._maxTotal(c,m);
   return `<div class="rk-sub">${ms.slice(-6).map(x=>`<button class="chip ${x===m?'on':''}" onclick="Rank.month('${x}')">${mName(x)}</button>`).join('')}</div>`+
     board(R.map(r=>({...r, v:r.p||0})), meSid, '', r=>`${+r.t.toFixed(2)}/${mt} • ${Math.round(r.p)}% ${Class._grade(r.p)[1]}`);
 }

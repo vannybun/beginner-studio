@@ -84,11 +84,13 @@ const toKhNum = x => String(x).replace(/\d/g,d=>KHD[d]);
 function fmtDob(d){ if(!d) return ''; const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; }
 function ageOf(d){ if(!d) return null; const b=new Date(d), n=new Date(); let a=n.getFullYear()-b.getFullYear(); if(n.getMonth()<b.getMonth()||(n.getMonth()===b.getMonth()&&n.getDate()<b.getDate())) a--; return a>=0&&a<120?a:null; }
 function parseGender(v){ v=String(v||'').trim().toLowerCase(); if(/^(ស|ស្រី|f|female|girl|w)$/.test(v)) return 'F'; if(/^(ប|ប្រុស|m|male|boy)$/.test(v)) return 'M'; return null; }
-function maxTotal(c){ return c.cols.reduce((a,x)=>a+(+x.max||0),0); }
+/* 📅 ផ្នែកពិន្ទុអាចខុសគ្នាតាមខែ៖ c.colsM[YYYY-MM] (បើមាន) ឬ c.cols (លំនាំដើមគ្រប់ខែ) */
+function colsOf(c,m){ return (m&&c.colsM&&c.colsM[m]&&c.colsM[m].length)?c.colsM[m]:c.cols; }
+function maxTotal(c,m){ return colsOf(c,m).reduce((a,x)=>a+(+x.max||0),0)||1; }
 function rowOf(c,m,sid){ return ((c.scores[m]||{})[sid])||{}; }
-function totalOf(c,m,sid){ const r=rowOf(c,m,sid); let t=0,any=false; c.cols.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)){ t+=v; any=true; } }); return any?t:null; }
+function totalOf(c,m,sid){ const r=rowOf(c,m,sid); let t=0,any=false; colsOf(c,m).forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)){ t+=v; any=true; } }); return any?t:null; }
 function results(c,m){
-  const mt=maxTotal(c);
+  const mt=maxTotal(c,m);
   const rows=c.students.map(s=>{ const t=totalOf(c,m,s.id); return {s, t, p: t==null?null: t/mt*100, r:rowOf(c,m,s.id)}; });
   const ranked=rows.filter(r=>r.t!=null).sort((a,b)=>b.t-a.t);
   ranked.forEach((r,i)=>{ r.rank = i>0 && ranked[i-1].t===r.t ? ranked[i-1].rank : i+1; });
@@ -357,14 +359,14 @@ function monthBar(c, extra){
 }
 function tScores(c){
   if(!c.students.length){ $('#clTab').innerHTML=`<div class="panel cl-empty"><p class="km">សូមបន្ថែមសិស្សជាមុនសិន</p><button class="btn teal" onclick="Class.render('students')">👩‍🎓 ទៅបញ្ជីសិស្ស</button></div>`; return; }
-  const mt=maxTotal(c), m=C.month;
+  const m=C.month, mt=maxTotal(c,m), CL=colsOf(c,m), own=!!(c.colsM&&c.colsM[m]);
   $('#clTab').innerHTML = `<div class="panel">
-    ${monthBar(c, `<button class="btn ghost sm" onclick="Class.cols()">⚙️ ផ្នែកពិន្ទុ</button><button class="btn sun sm" onclick="Class.render('results')">🏅 មើលលទ្ធផល</button>`)}
+    ${monthBar(c, `<span class="cl-colsnote ${own?'own':''}" title="ផ្នែកពិន្ទុ និងពិន្ទុអតិបរមា">${own?'📅 ផ្នែកពិន្ទុពិសេសសម្រាប់'+monthName(m):'🌐 ផ្នែកពិន្ទុលំនាំដើម'} • ${CL.length} ផ្នែក /${mt}</span><button class="btn ghost sm" onclick="Class.cols()">⚙️ ផ្នែកពិន្ទុ / មុខវិជ្ជា</button><button class="btn sun sm" onclick="Class.render('results')">🏅 មើលលទ្ធផល</button>`)}
     <div class="cl-tablewrap"><table class="cl-table" id="clScore">
-      <thead><tr><th>#</th><th></th><th class="l">ឈ្មោះ</th>${c.cols.map(x=>`<th>${esc(x.n)}<small>${esc(x.en)} /${x.max}</small></th>`).join('')}<th>សរុប<small>/${mt}</small></th><th>%</th></tr></thead>
+      <thead><tr><th>#</th><th></th><th class="l">ឈ្មោះ</th>${CL.map(x=>`<th>${esc(x.n)}<small>${esc(x.en)} /${x.max}</small></th>`).join('')}<th>សរុប<small>/${mt}</small></th><th>%</th></tr></thead>
       <tbody>${c.students.map((s,i)=>{ const r=rowOf(c,m,s.id), t=totalOf(c,m,s.id);
         return `<tr data-sid="${s.id}"><td>${i+1}</td><td>${avatar(s,34)}</td><td class="l"><b>${esc(s.name)}</b>${s.latin?`<small>${esc(s.latin)}</small>`:''}</td>
-        ${c.cols.map((x,j)=>`<td><input class="cl-sc" type="number" inputmode="decimal" min="0" max="${x.max}" step="0.5" data-c="${x.id}" data-max="${x.max}" data-r="${i}" data-j="${j}" value="${r[x.id]??''}"></td>`).join('')}
+        ${CL.map((x,j)=>`<td><input class="cl-sc" type="number" inputmode="decimal" min="0" max="${x.max}" step="0.5" data-c="${x.id}" data-max="${x.max}" data-r="${i}" data-j="${j}" value="${r[x.id]??''}"></td>`).join('')}
         <td class="tot">${t==null?'—':+t.toFixed(2)}</td><td class="pct">${t==null?'—':Math.round(t/mt*100)+'%'}</td></tr>`; }).join('')}</tbody>
     </table></div>
     <p class="note">⌨️ Enter / ↓ = សិស្សបន្ទាប់ • Tab = ផ្នែកបន្ទាប់ • ពិន្ទុរក្សាទុកដោយស្វ័យប្រវត្តិ • ពិន្ទុលើសអតិបរមាត្រូវកែដោយស្វ័យប្រវត្តិ</p></div>`;
@@ -385,27 +387,39 @@ function scoreInput(i){
   if(v==null) delete R[i.dataset.c]; else R[i.dataset.c]=v;
   if(!Object.keys(R).length) delete M[sid];
   saveC();
-  const tr=i.closest('tr'), t=totalOf(c,m,sid), mt=maxTotal(c);
+  const tr=i.closest('tr'), t=totalOf(c,m,sid), mt=maxTotal(c,m);
   tr.querySelector('.tot').textContent = t==null?'—':+t.toFixed(2);
   tr.querySelector('.pct').textContent = t==null?'—':Math.round(t/mt*100)+'%';
 }
-function cols(){
-  const c=cls();
-  modal(`<h3>⚙️ ផ្នែកពិន្ទុ (ពិន្ទុអតិបរមា)</h3><p class="note">កែឈ្មោះ ឬពិន្ទុអតិបរមា ឬបន្ថែម/លុបផ្នែកបាន។ សរុប = ផលបូកផ្នែកទាំងអស់។</p>
-    <div id="clCols">${c.cols.map((x,i)=>`<div class="row cl-colrow"><input class="cl-in" value="${esc(x.n)}" data-k="n"><input class="cl-in" value="${esc(x.en)}" data-k="en"><input class="cl-in" type="number" style="width:80px" value="${x.max}" data-k="max"><button class="btn ghost sm" onclick="this.parentNode.remove()">🗑</button></div>`).join('')}</div>
-    <div class="row" style="justify-content:space-between;margin-top:10px"><button class="btn ghost sm" onclick="Class.colAdd()">＋ ផ្នែកថ្មី</button><button class="btn teal" onclick="Class.colSave()">💾 រក្សាទុក</button></div>`);
+let CS={}; 
+function cols(scope, src){
+  const c=cls(), m=C.month, own=!!(c.colsM&&c.colsM[m]); CS={scope:scope||(own?'month':'all')};
+  const L=src||(CS.scope==='month'?colsOf(c,m):c.cols), others=Object.keys(c.colsM||{}).filter(k=>k!==m&&c.colsM[k].length).sort().reverse();
+  modal(`<h3>⚙️ ផ្នែកពិន្ទុ / មុខវិជ្ជា — ${monthName(m)}</h3>
+    <div class="cl-cscope"><label class="${CS.scope==='all'?'on':''}"><input type="radio" name="csc" hidden ${CS.scope==='all'?'checked':''} onchange="Class.cols('all')"><b>🌐 ដូចគ្នាគ្រប់ខែ</b><span>លំនាំដើម — ប្រើសម្រាប់គ្រប់ខែ ដែលមិនមានកំណត់ពិសេស</span></label>
+      <label class="${CS.scope==='month'?'on':''}"><input type="radio" name="csc" hidden ${CS.scope==='month'?'checked':''} onchange="Class.cols('month')"><b>📅 សម្រាប់តែ${monthName(m)}</b><span>មុខវិជ្ជា និងពិន្ទុអតិបរមាខុសពីខែផ្សេង</span></label></div>
+    ${CS.scope==='month'?`<div class="row cl-ccopy"><span class="note">📋 ចម្លងពី៖</span><button class="chip" onclick="Class.cols('month', Class._cdef())">🌐 លំនាំដើម</button>${others.map(k=>`<button class="chip" onclick="Class.cols('month', Class._cof('${k}'))">${monthName(k)}</button>`).join('')}</div>`
+      :`${others.length?`<p class="note">📅 ខែដែលមានផ្នែកពិន្ទុពិសេស (មិនប៉ះពាល់ដោយការកែនេះ)៖ ${others.concat(own?[m]:[]).sort().map(monthName).join(' • ')}</p>`:''}${own?`<p class="note" style="color:#b45309">⚠️ ${monthName(m)} មានផ្នែកពិសេស — រក្សាទុកជា «ដូចគ្នាគ្រប់ខែ» នឹងលុបការកំណត់ពិសេសរបស់ខែនេះ ហើយប្រើលំនាំដើមវិញ</p>`:''}`}
+    <p class="note">កែឈ្មោះមុខវិជ្ជា/ផ្នែក ឬពិន្ទុអតិបរមា ឬបន្ថែម/លុបបាន។ សរុប = ផលបូកផ្នែកទាំងអស់ • ពិន្ទុដែលបានដាក់រួច នៅដដែល (តាមឈ្មោះផ្នែក)</p>
+    <div id="clCols">${L.map(x=>ROW(x)).join('')}</div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><div class="row" style="gap:8px"><button class="btn ghost sm" onclick="Class.colAdd()">＋ ផ្នែកថ្មី</button><b class="note" id="clColSum"></b></div><button class="btn teal" onclick="Class.colSave()">💾 រក្សាទុក${CS.scope==='month'?' សម្រាប់'+monthName(m):' គ្រប់ខែ'}</button></div>`);
+  colSum();
 }
-function colAdd(){ $('#clCols').insertAdjacentHTML('beforeend',`<div class="row cl-colrow"><input class="cl-in" value="ផ្នែកថ្មី" data-k="n"><input class="cl-in" value="New" data-k="en"><input class="cl-in" type="number" style="width:80px" value="10" data-k="max"><button class="btn ghost sm" onclick="this.parentNode.remove()">🗑</button></div>`); }
+const ROW = x => `<div class="row cl-colrow"><input class="cl-in" value="${esc(x.n)}" data-k="n" placeholder="មុខវិជ្ជា / ផ្នែក"><input class="cl-in" value="${esc(x.en)}" data-k="en" placeholder="English"><input class="cl-in" type="number" style="width:80px" value="${x.max}" data-k="max" title="ពិន្ទុអតិបរមា" oninput="Class._colSum()"><button class="btn ghost sm" onclick="this.parentNode.remove();Class._colSum()">🗑</button></div>`;
+function colSum(){ const el=$('#clColSum'); if(!el) return; const t=[...document.querySelectorAll('.cl-colrow [data-k=max]')].reduce((a,i)=>a+(+i.value||0),0); el.textContent=`សរុប /${t}`; }
+function colAdd(){ $('#clCols').insertAdjacentHTML('beforeend',ROW({n:'ផ្នែកថ្មី',en:'New',max:10})); colSum(); }
 function colSave(){
-  const c=cls(), old=c.cols;
-  const rows=[...document.querySelectorAll('.cl-colrow')].map((r,i)=>{ const g=k=>r.querySelector(`[data-k=${k}]`).value.trim(); const keep=old[i]; return {id:(keep&&keep.n===g('n'))?keep.id:(old.find(o=>o.n===g('n'))||{}).id||uid(), n:g('n')||'—', en:g('en'), max:Math.max(1,+g('max')||10)}; });
+  const c=cls(), m=C.month, old=CS.scope==='month'?colsOf(c,m):c.cols, all=[...c.cols, ...Object.values(c.colsM||{}).flat()];
+  const rows=[...document.querySelectorAll('.cl-colrow')].map((r,i)=>{ const g=k=>r.querySelector(`[data-k=${k}]`).value.trim(); const keep=old[i]; return {id:(keep&&keep.n===g('n'))?keep.id:((old.find(o=>o.n===g('n'))||all.find(o=>o.n===g('n')))||{}).id||uid(), n:g('n')||'—', en:g('en'), max:Math.max(1,+g('max')||10)}; });
   if(!rows.length) return toast('ត្រូវមានយ៉ាងហោចណាស់មួយផ្នែក');
-  c.cols=rows; saveC(); closeModal(); render(); toast('✅ បានរក្សាទុកផ្នែកពិន្ទុ');
+  if(CS.scope==='month'){ c.colsM=c.colsM||{}; c.colsM[m]=rows; toast('✅ បានរក្សាទុកផ្នែកពិន្ទុសម្រាប់'+monthName(m)); }
+  else { c.cols=rows; if(c.colsM&&c.colsM[m]){ delete c.colsM[m]; } if(c.colsM&&!Object.keys(c.colsM).length) delete c.colsM; toast('✅ បានរក្សាទុកផ្នែកពិន្ទុគ្រប់ខែ'); }
+  saveC(); closeModal(); render();
 }
 
 /* ---------- monthly results ---------- */
 function tResults(c){
-  const m=C.month, R=results(c,m), mt=maxTotal(c), has=R.filter(r=>r.t!=null);
+  const m=C.month, R=results(c,m), mt=maxTotal(c,m), has=R.filter(r=>r.t!=null), CL=colsOf(c,m);
   const avg = has.length ? has.reduce((a,r)=>a+r.p,0)/has.length : 0;
   const top = has.filter(r=>r.rank<=3).slice(0,3);
   const pod = [top[1],top[0],top[2]];
@@ -424,9 +438,9 @@ function tResults(c){
       </div>
     </div>
     <div class="cl-tablewrap"><table class="cl-table res">
-      <thead><tr><th>ចំណាត់ថ្នាក់</th><th></th><th class="l">ឈ្មោះ</th>${c.cols.map(x=>`<th>${esc(x.n)}<small>/${x.max}</small></th>`).join('')}<th>សរុប<small>/${mt}</small></th><th>%</th><th>និទ្ទេស</th></tr></thead>
+      <thead><tr><th>ចំណាត់ថ្នាក់</th><th></th><th class="l">ឈ្មោះ</th>${CL.map(x=>`<th>${esc(x.n)}<small>/${x.max}</small></th>`).join('')}<th>សរុប<small>/${mt}</small></th><th>%</th><th>និទ្ទេស</th></tr></thead>
       <tbody>${R.map((r,i)=>{ const g=r.p==null?null:grade(r.p); return `<tr style="animation-delay:${Math.min(i,30)*0.03}s"><td><span class="rk r${r.rank||0}">${r.rank||'—'}</span></td><td>${avatar(r.s,34)}</td><td class="l"><b>${esc(r.s.name)}</b><small>${r.s.latin?esc(r.s.latin)+' • ':''}${gname(r.s.g)}</small></td>
-        ${c.cols.map(x=>`<td>${r.r[x.id]??'—'}</td>`).join('')}<td class="tot">${r.t==null?'—':+r.t.toFixed(2)}</td><td>${r.p==null?'—':r.p.toFixed(1)+'%'}</td>
+        ${CL.map(x=>`<td>${r.r[x.id]??'—'}</td>`).join('')}<td class="tot">${r.t==null?'—':+r.t.toFixed(2)}</td><td>${r.p==null?'—':r.p.toFixed(1)+'%'}</td>
         <td>${g?`<span class="gr" style="background:${g[3]}">${g[1]} ${g[2]}</span>`:'—'}</td></tr>`; }).join('')}</tbody></table></div>`}
   </div>`;
   if(has.length && window.pageConfetti && !tResults._shown){ tResults._shown=true; }
@@ -434,17 +448,17 @@ function tResults(c){
 function csvEsc(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
 function download(name, text, type){ const b=new Blob([text],{type}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; a.click(); }
 function csv(){
-  const c=cls(), m=C.month, R=results(c,m), mt=maxTotal(c);
-  const head=['ចំណាត់ថ្នាក់','ឈ្មោះ','ឈ្មោះឡាតាំង','ភេទ','ថ្ងៃកំណើត',...c.cols.map(x=>`${x.n} (${x.en}) /${x.max}`),`សរុប /${mt}`,'%','និទ្ទេស'];
-  const rows=R.map(r=>{ const g=r.p==null?null:grade(r.p); return [r.rank||'',r.s.name,r.s.latin||'',gname(r.s.g),fmtDob(r.s.dob),...c.cols.map(x=>r.r[x.id]??''),r.t==null?'':+r.t.toFixed(2),r.p==null?'':r.p.toFixed(1),g?g[1]+' '+g[2]:'']; });
+  const c=cls(), m=C.month, R=results(c,m), mt=maxTotal(c,m), CL=colsOf(c,m);
+  const head=['ចំណាត់ថ្នាក់','ឈ្មោះ','ឈ្មោះឡាតាំង','ភេទ','ថ្ងៃកំណើត',...CL.map(x=>`${x.n} (${x.en}) /${x.max}`),`សរុប /${mt}`,'%','និទ្ទេស'];
+  const rows=R.map(r=>{ const g=r.p==null?null:grade(r.p); return [r.rank||'',r.s.name,r.s.latin||'',gname(r.s.g),fmtDob(r.s.dob),...CL.map(x=>r.r[x.id]??''),r.t==null?'':+r.t.toFixed(2),r.p==null?'':r.p.toFixed(1),g?g[1]+' '+g[2]:'']; });
   download(`${c.name} - ${monthName(m)}.csv`, '﻿'+[[`${c.name} — លទ្ធផល${monthName(m)}`],head,...rows].map(r=>r.map(csvEsc).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
 }
 function printMonth(){
-  const c=cls(), m=C.month, R=results(c,m), mt=maxTotal(c), has=R.filter(r=>r.t!=null), avg=has.length?has.reduce((a,r)=>a+r.p,0)/has.length:0;
+  const c=cls(), m=C.month, R=results(c,m), mt=maxTotal(c,m), CL=colsOf(c,m), has=R.filter(r=>r.t!=null), avg=has.length?has.reduce((a,r)=>a+r.p,0)/has.length:0;
   $('#printArea').innerHTML = `<div class="cl-print"><h1>${esc(c.name)} — លទ្ធផលសិក្សា${monthName(m)}</h1>
     <p>ចំនួនសិស្ស ${c.students.length} នាក់ (ស្រី ${c.students.filter(s=>s.g==='F').length}) • មានពិន្ទុ ${has.length} • មធ្យមភាគថ្នាក់ ${avg.toFixed(1)}% • ជាប់ ${has.filter(r=>r.p>=50).length} នាក់</p>
-    <table><thead><tr><th>ល.រ</th><th>រូប</th><th>ឈ្មោះ</th><th>ឈ្មោះឡាតាំង</th><th>ភេទ</th><th>ថ្ងៃកំណើត</th>${c.cols.map(x=>`<th>${esc(x.n)}<br>/${x.max}</th>`).join('')}<th>សរុប<br>/${mt}</th><th>%</th><th>ចំណាត់ថ្នាក់</th><th>និទ្ទេស</th></tr></thead>
-    <tbody>${R.map((r,i)=>{ const g=r.p==null?null:grade(r.p); return `<tr><td>${i+1}</td><td>${r.s.photo?`<img src="${r.s.photo}">`:''}</td><td style="text-align:left">${esc(r.s.name)}</td><td style="text-align:left">${esc(r.s.latin||'')}</td><td>${gname(r.s.g)}</td><td>${fmtDob(r.s.dob)}</td>${c.cols.map(x=>`<td>${r.r[x.id]??''}</td>`).join('')}<td><b>${r.t==null?'':+r.t.toFixed(2)}</b></td><td>${r.p==null?'':r.p.toFixed(1)}</td><td><b>${r.rank||''}</b></td><td>${g?g[1]+' '+g[2]:''}</td></tr>`; }).join('')}</tbody></table>
+    <table><thead><tr><th>ល.រ</th><th>រូប</th><th>ឈ្មោះ</th><th>ឈ្មោះឡាតាំង</th><th>ភេទ</th><th>ថ្ងៃកំណើត</th>${CL.map(x=>`<th>${esc(x.n)}<br>/${x.max}</th>`).join('')}<th>សរុប<br>/${mt}</th><th>%</th><th>ចំណាត់ថ្នាក់</th><th>និទ្ទេស</th></tr></thead>
+    <tbody>${R.map((r,i)=>{ const g=r.p==null?null:grade(r.p); return `<tr><td>${i+1}</td><td>${r.s.photo?`<img src="${r.s.photo}">`:''}</td><td style="text-align:left">${esc(r.s.name)}</td><td style="text-align:left">${esc(r.s.latin||'')}</td><td>${gname(r.s.g)}</td><td>${fmtDob(r.s.dob)}</td>${CL.map(x=>`<td>${r.r[x.id]??''}</td>`).join('')}<td><b>${r.t==null?'':+r.t.toFixed(2)}</b></td><td>${r.p==null?'':r.p.toFixed(1)}</td><td><b>${r.rank||''}</b></td><td>${g?g[1]+' '+g[2]:''}</td></tr>`; }).join('')}</tbody></table>
     <div class="cl-sign"><div>បានឃើញ និងឯកភាព<br>នាយកសាលា<br><br><br>.............................</div><div>ថ្ងៃទី......ខែ...........ឆ្នាំ............<br>គ្រូបន្ទុកថ្នាក់<br><br><br>.............................</div></div></div>`;
   window.print();
 }
@@ -632,8 +646,7 @@ function certPrint(){
 function tYear(c){
   const ms=monthsWithData(c);
   if(!ms.length){ $('#clTab').innerHTML=`<div class="panel cl-empty"><p class="km">មិនទាន់មានពិន្ទុខែណាមួយទេ</p></div>`; return; }
-  const mt=maxTotal(c);
-  const rows=c.students.map(s=>{ const ps=ms.map(m=>{ const t=totalOf(c,m,s.id); return t==null?null:t/mt*100; }); const v=ps.filter(x=>x!=null); return {s,ps,avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null}; });
+  const rows=c.students.map(s=>{ const ps=ms.map(m=>{ const t=totalOf(c,m,s.id); return t==null?null:t/maxTotal(c,m)*100; }); const v=ps.filter(x=>x!=null); return {s,ps,avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null}; });
   const ranked=rows.filter(r=>r.avg!=null).sort((a,b)=>b.avg-a.avg); ranked.forEach((r,i)=>r.rank=i>0&&Math.abs(ranked[i-1].avg-r.avg)<1e-9?ranked[i-1].rank:i+1);
   rows.sort((a,b)=>(a.rank||999)-(b.rank||999));
   $('#clTab').innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">📈 សរុបពិន្ទុគ្រប់ខែ (${ms.length} ខែ) — មធ្យមភាគ %</h3>
@@ -643,7 +656,7 @@ function tYear(c){
       const spark = pts.length>1 ? `<svg viewBox="0 0 ${(ms.length-1)*20+4} 34" class="spark"><polyline points="${pts.map(q=>`${q[0]*20+2},${32-q[1]*0.3}`).join(' ')}"/>${pts.map(q=>`<circle cx="${q[0]*20+2}" cy="${32-q[1]*0.3}" r="2.5"/>`).join('')}</svg>` : '';
       return `<tr><td><span class="rk r${r.rank||0}">${r.rank||'—'}</span></td><td>${avatar(r.s,34)}</td><td class="l"><b>${esc(r.s.name)}</b></td>${r.ps.map(p=>`<td>${p==null?'—':p.toFixed(1)}</td>`).join('')}<td class="tot">${r.avg==null?'—':r.avg.toFixed(1)+'%'}</td><td>${g?`<span class="gr" style="background:${g[3]}">${g[1]} ${g[2]}</span>`:'—'}</td><td>${spark}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
-function yearRows(c){ const ms=monthsWithData(c), mt=maxTotal(c); return {ms, rows:c.students.map(s=>{ const ps=ms.map(m=>{ const t=totalOf(c,m,s.id); return t==null?null:t/mt*100; }); const v=ps.filter(x=>x!=null); return {s,ps,avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null}; }).sort((a,b)=>(b.avg??-1)-(a.avg??-1))}; }
+function yearRows(c){ const ms=monthsWithData(c); return {ms, rows:c.students.map(s=>{ const ps=ms.map(m=>{ const t=totalOf(c,m,s.id); return t==null?null:t/maxTotal(c,m)*100; }); const v=ps.filter(x=>x!=null); return {s,ps,avg:v.length?v.reduce((a,b)=>a+b,0)/v.length:null}; }).sort((a,b)=>(b.avg??-1)-(a.avg??-1))}; }
 function csvYear(){ const c=cls(), {ms,rows}=yearRows(c); download(`${c.name} - សរុបឆ្នាំ.csv`, '﻿'+[[c.name+' — សរុបពិន្ទុគ្រប់ខែ (%)'],['ល.រ','ឈ្មោះ','ឈ្មោះឡាតាំង','ភេទ','ថ្ងៃកំណើត',...ms.map(monthName),'មធ្យមភាគ %','និទ្ទេស'],...rows.map((r,i)=>[i+1,r.s.name,r.s.latin||'',gname(r.s.g),fmtDob(r.s.dob),...r.ps.map(p=>p==null?'':p.toFixed(1)),r.avg==null?'':r.avg.toFixed(1),r.avg==null?'':grade(r.avg)[1]+' '+grade(r.avg)[2]])].map(r=>r.map(csvEsc).join(',')).join('\r\n'),'text/csv;charset=utf-8'); }
 function printYear(){ const c=cls(), {ms,rows}=yearRows(c); $('#printArea').innerHTML=`<div class="cl-print"><h1>${esc(c.name)} — សរុបលទ្ធផលសិក្សាប្រចាំខែ</h1><table><thead><tr><th>ល.រ</th><th>ឈ្មោះ</th><th>ឈ្មោះឡាតាំង</th><th>ភេទ</th>${ms.map(m=>`<th>${monthName(m)}</th>`).join('')}<th>មធ្យមភាគ %</th><th>និទ្ទេស</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${esc(r.s.name)}</td><td style="text-align:left">${esc(r.s.latin||'')}</td><td>${gname(r.s.g)}</td>${r.ps.map(p=>`<td>${p==null?'':p.toFixed(1)}</td>`).join('')}<td><b>${r.avg==null?'':r.avg.toFixed(1)}</b></td><td>${r.avg==null?'':grade(r.avg)[1]+' '+grade(r.avg)[2]}</td></tr>`).join('')}</tbody></table></div>`; window.print(); }
 
@@ -803,7 +816,7 @@ function groupsHtml(c){
       <div class="gh"><span>${N[0]}</span><b>${N[1]}</b><i>${g.length} នាក់</i></div>
       <div class="gm">${g.map((id,k)=>{ const s=byId[id]; return s?`<div class="gs" style="animation-delay:${i*0.12+0.15+k*0.07}s">${avatar(s,40)}<span>${esc(s.name)}</span></div>`:''; }).join('')}</div></div>`; }).join('')}</div>`;
 }
-function lastPct(c,sid){ const ms=monthsWithData(c); for(let i=ms.length-1;i>=0;i--){ const t=totalOf(c,ms[i],sid); if(t!=null) return t/maxTotal(c)*100; } return 50; }
+function lastPct(c,sid){ const ms=monthsWithData(c); for(let i=ms.length-1;i>=0;i--){ const t=totalOf(c,ms[i],sid); if(t!=null) return t/maxTotal(c,ms[i])*100; } return 50; }
 function makeGroups(){
   const c=cls(); const st=shuffle(c.students.filter(s=>!G.absent.has(s.id)));
   if(st.length<2) return toast('ត្រូវការសិស្សយ៉ាងហោចណាស់ ២ នាក់');
@@ -969,7 +982,7 @@ function bkOpen(id){ const c=cls(); if(!c || !bOf(c).includes(id)) return; const
 function setBook(id){ if(!isAdm()) return toast('⛔ មានតែ Admin ទេដែលអាចកំណត់សៀវភៅរបស់ថ្នាក់'); bkPrim(id); }
 function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]=!c.share[k]; saveC(); toast(c.share[k]?'👁 សិស្សអាចមើលបានហើយ':'🔒 បានបិទមិនឱ្យសិស្សមើល'); }
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
-window.Class = { _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
+window.Class = { _cols:colsOf, _colSum:colSum, _cdef:()=>JSON.parse(JSON.stringify(cls().cols)), _cof:k=>JSON.parse(JSON.stringify(cls().colsM[k])), _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
   setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
