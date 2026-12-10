@@ -2275,3 +2275,11 @@ body.wb-open{overflow:hidden}
 .ct-foot.one{grid-template-columns:1fr 1fr;justify-items:center;padding:0 9%;box-sizing:border-box}
 .ct-foot.one .ct-sign{align-items:center;text-align:center;min-width:240px}
 .ct-foot.one .ct-mid{width:200px}
+
+/* 💎 ម៉ូតទំនើប ២០ (modern.js) — ផ្ទៃគូរដោយ canvas */
+.ct-mod{background-color:#fff;background-size:100% 100%;background-repeat:no-repeat;padding:34px}
+.ct-mod .ct-frame{border:none;outline:none;padding:40px 96px 30px}
+.ct-mod .ct-c{display:none}
+.ct-mod .ct-title{color:var(--ca)}
+.ct-mod .ct-who img{border-color:var(--cs)}
+.ce-fr img{object-fit:cover}

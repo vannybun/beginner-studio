@@ -468,6 +468,7 @@ function printMonth(){
 const CSTYLES = [['gold','👑 មាស','classic'],['teal','🌿 បៃតង','modern'],['kids','🌈 កុមារ','modern'],['navy','🌌 ខៀវចាស់-មាស','modern'],['minimal','◻️ សាមញ្ញ','modern'],['ribbon','🎀 ខ្សែបូក្រហម','modern'],['geo','🔷 ធរណីមាត្រ','modern'],['royal','💜 ស្វាយរាជ','modern'],['wave','🌊 រលក','modern'],['sunset','🌅 ថ្ងៃរះ','modern']];
 const FRAMES = [{"id": "f1", "n": "ក្បាច់ផ្កាបៃតង", "inset": [10.61, 6.88, 10.88, 8.5], "c": "#518f6f"}, {"id": "f2", "n": "ក្បាច់ត្នោតបុរាណ", "inset": [9.55, 6.5, 9.37, 5.94], "c": "#9e8c7a"}, {"id": "f3", "n": "ក្បាច់រាជបៃតង", "inset": [18.39, 8.25, 9.64, 8.25], "c": "#229a1e"}, {"id": "f4", "n": "ក្បាច់ស្លឹកត្នោត", "inset": [18.48, 12.88, 15.74, 13.81], "c": "#ac876f"}, {"id": "f5", "n": "ក្បាច់នាគខៀវ", "inset": [20.25, 13.69, 13.17, 12.56], "c": "#5b6d97"}, {"id": "f6", "n": "ក្បាច់សិង្ហខៀវ", "inset": [12.2, 8.69, 12.91, 9.19], "c": "#54639e"}, {"id": "f7", "n": "ក្បាច់មាស", "inset": [18.3, 10.44, 13.7, 10.06], "c": "#776150"}, {"id": "f8", "n": "ក្បាច់ផ្កាខៀវ", "inset": [9.73, 6.19, 9.64, 6.12], "c": "#30369d"}];
 FRAMES.forEach(f=>CSTYLES.push([f.id,'🪷 '+f.n,'khmer']));
+if(window.CertModern) CertModern.L.forEach(m=>CSTYLES.push([m.id,'✨ '+m.n,'modern2']));
 function darken(hex,k){ const n=parseInt(hex.slice(1),16); const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*k)); return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join(''); }
 const MONTHS_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function certCfg(c){ return c.cert = Object.assign({mode:'rank', top:3, grades:['A'], style:'gold', lang:'both', signers:'both',
@@ -503,12 +504,13 @@ function certHtml(c, m, r){
       <div class="ct-sigimg">${img?`<img src="${img}" alt="" data-sig="${who}" style="transform:translate(${(cf.sigPos[who]||{}).x||0}px,${(cf.sigPos[who]||{}).y||0}px) scale(${(cf.sigPos[who]||{}).s||1})">`:''}</div><em>${esc(name)||'&nbsp;'}</em></div>`;
   };
   const showP = cf.signers!=='teacher', showT = cf.signers!=='principal';
-  const FR = FRAMES.find(f=>f.id===st);
+  const FR = FRAMES.find(f=>f.id===st), MD = window.CertModern&&CertModern.get(st);
   let frameStyle='', certStyle='';
   if(FR){ const [t,rr,b,l]=FR.inset.map(v=>v+1.2), iw=1123*(1-(l+rr)/100), ih=794*(1-(t+b)/100), sc=Math.min(iw/1055, ih/726);
     frameStyle=`left:${l}%;top:${t}%;width:${iw/sc}px;height:${ih/sc}px;transform:scale(${sc})`;
     certStyle=`--ca:${darken(FR.c,.78)};--cb:${darken(FR.c,.6)};--cs:${FR.c};background-image:url(cert-frames/${FR.id}.jpg)`; }
-  return `<div class="cert ct-${FR?'khmer':st} lang-${L}" style="${certStyle}">${confetti}${st==='wave'?'<svg class="ct-wv t" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 0H1123V70C900 140 700 20 500 70S150 120 0 60Z"/><path class="b" d="M0 0H1123V40C880 100 680 0 480 45S140 90 0 30Z"/></svg><svg class="ct-wv bt" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 140H1123V70C900 0 700 120 500 70S150 20 0 80Z"/><path class="b" d="M0 140H1123V100C880 40 680 140 480 95S140 50 0 110Z"/></svg>':''}${st==='geo'?'<i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>':''}${st==='ribbon'?'<i class="rb1"></i><i class="rb2"></i>':''}
+  if(MD) certStyle=`--ca:${MD.pal[0]};--cb:${MD.pal[1]};--cs:${MD.pal[1]};background-image:url(${CertModern.url(st,1123,794)})`;
+  return `<div class="cert ct-${FR?'khmer':MD?'mod':st} lang-${L}" style="${certStyle}">${confetti}${st==='wave'?'<svg class="ct-wv t" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 0H1123V70C900 140 700 20 500 70S150 120 0 60Z"/><path class="b" d="M0 0H1123V40C880 100 680 0 480 45S140 90 0 30Z"/></svg><svg class="ct-wv bt" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 140H1123V70C900 0 700 120 500 70S150 20 0 80Z"/><path class="b" d="M0 140H1123V100C880 40 680 140 480 95S140 50 0 110Z"/></svg>':''}${st==='geo'?'<i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>':''}${st==='ribbon'?'<i class="rb1"></i><i class="rb2"></i>':''}
     <div class="ct-frame" style="${frameStyle}"><div class="ct-c tl">${corner}</div><div class="ct-c tr">${corner}</div><div class="ct-c bl">${corner}</div><div class="ct-c br">${corner}</div>
       ${school?`<div class="ct-school">${school}</div>`:''}
       ${KM?`<div class="ct-title">ប័ណ្ណសរសើរ</div>`:`<div class="ct-title en">Certificate of Achievement</div>`}
@@ -556,7 +558,7 @@ function certs(){
         <label class="lbl">🌐 ភាសាលើប័ណ្ណ</label>
         <div class="ct-seg">${[['both','ខ្មែរ + English'],['km','ខ្មែរ'],['en','English']].map(x=>`<button class="${cf.lang===x[0]?'on':''}" onclick="Class.certSet('lang','${x[0]}')">${x[1]}</button>`).join('')}</div>
         <label class="lbl">🎨 គំរូរចនា (${CSTYLES.length})</label>
-        ${[['khmer','🪷 ស៊ុមក្បាច់ខ្មែរ'],['modern','✨ ទំនើប'],['classic','👑 បុរាណ']].map(gr=>`<div class="ct-gtitle">${gr[1]}</div><div class="ct-gal">${CSTYLES.filter(x=>x[2]===gr[0]).map(x=>`<button class="ct-th ${cf.style===x[0]?'on':''}" onclick="Class.certSet('style','${x[0]}')" title="${x[1]}"><div class="ct-thin" data-st="${x[0]}"></div><span>${x[1]}</span></button>`).join('')}</div>`).join('')}
+        ${[['modern2','💎 ម៉ូតទំនើប (២០)'],['khmer','🪷 ស៊ុមក្បាច់ខ្មែរ'],['modern','✨ ទំនើប'],['classic','👑 បុរាណ']].map(gr=>`<div class="ct-gtitle">${gr[1]}</div><div class="ct-gal">${CSTYLES.filter(x=>x[2]===gr[0]).map(x=>`<button class="ct-th ${cf.style===x[0]?'on':''}" onclick="Class.certSet('style','${x[0]}')" title="${x[1]}"><div class="ct-thin" data-st="${x[0]}"></div><span>${x[1]}</span></button>`).join('')}</div>`).join('')}
         <label class="lbl">🏫 ឈ្មោះសាលា</label>
         ${KM?`<input class="cl-in w100" value="${esc(cf.school)}" placeholder="ឧ. សាលាបឋមសិក្សា ..." onchange="Class.certSet('school',this.value,1)">`:''}
         ${EN?`<input class="cl-in w100" value="${esc(cf.schoolEn)}" placeholder="School name in English" onchange="Class.certSet('schoolEn',this.value,1)">`:''}

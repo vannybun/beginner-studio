@@ -128,7 +128,7 @@ function defs(t, s, c){ const L=lines(t);
 const imgOf = url => new Promise(r=>{ if(!url) return r(null); const im=new Image(); im.onload=()=>r(im); im.onerror=()=>r(null); im.src=url; });
 /* 🖼 frames: drawn styles + the Khmer ornament images used by the monthly certificates (cert-frames/f1–f8.jpg) */
 const KFR=[["f1","ក្បាច់ផ្កាបៃតង",[10.61,6.88,10.88,8.5],"#518f6f"],["f2","ក្បាច់ត្នោតបុរាណ",[9.55,6.5,9.37,5.94],"#9e8c7a"],["f3","ក្បាច់រាជបៃតង",[18.39,8.25,9.64,8.25],"#229a1e"],["f4","ក្បាច់ស្លឹកត្នោត",[18.48,12.88,15.74,13.81],"#ac876f"],["f5","ក្បាច់នាគខៀវ",[20.25,13.69,13.17,12.56],"#5b6d97"],["f6","ក្បាច់សិង្ហខៀវ",[12.2,8.69,12.91,9.19],"#54639e"],["f7","ក្បាច់មាស",[18.3,10.44,13.7,10.06],"#776150"],["f8","ក្បាច់ផ្កាខៀវ",[9.73,6.19,9.64,6.12],"#30369d"]];
-const FRS=[['classic','👑 បុរាណមាស'],['double','✨ ពីរជាន់'],['minimal','◻️ សាមញ្ញ'],['ribbon','🎀 ខ្សែបូ'],['geo','🔷 ធរណីមាត្រ'],['kids','🌈 កុមារ'],['wave','🌊 រលក'],...KFR.map(f=>[f[0],'🪷 '+f[1]])];
+const FRS=[['classic','👑 បុរាណមាស'],['double','✨ ពីរជាន់'],['minimal','◻️ សាមញ្ញ'],['ribbon','🎀 ខ្សែបូ'],['geo','🔷 ធរណីមាត្រ'],['kids','🌈 កុមារ'],['wave','🌊 រលក'],...KFR.map(f=>[f[0],'🪷 '+f[1]]),...(window.CertModern?CertModern.L.map(m=>[m.id,'✨ '+m.n]):[])];
 const BASE=(document.currentScript&&document.currentScript.src||'').replace(/[^\/]*$/,'');
 function frameDeco(x, fr, pal, W, H){
   const gold='#c9a227';
@@ -158,10 +158,10 @@ async function draw(t, s, c, over){
   const W=1600, H=1130, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d');
   try{ await document.fonts.load('700 40px "Kantumruy Pro"'); }catch(e){}
   const KH='"Kantumruy Pro","Noto Sans Khmer","Khmer UI",sans-serif', SER='Georgia,"Times New Roman",serif';
-  const KF=KFR.find(f=>f[0]===E.frame); let pal=THEMES[E.theme]||THEMES.teal; if(KF&&!E._themeSet) pal=[KF[3],KF[3]];
+  const KF=KFR.find(f=>f[0]===E.frame); let pal=THEMES[E.theme]||THEMES.teal; if(KF&&!E._themeSet) pal=[KF[3],KF[3]]; const MD=window.CertModern&&CertModern.get(E.frame); if(MD&&!E._themeSet) pal=MD.pal;
   x.fillStyle='#fffdf6'; x.fillRect(0,0,W,H);
   let fimg=null; if(KF){ fimg=await imgOf(BASE+'cert-frames/'+KF[0]+'.jpg'); if(fimg) x.drawImage(fimg,0,0,W,H); }
-  if(!KF||!fimg) frameDeco(x, KF?'classic':E.frame, pal, W, H);
+  if(MD) CertModern.paint(x, MD.id, W, H); else if(!KF||!fimg) frameDeco(x, KF?'classic':E.frame, pal, W, H);
   x.save();
   if(KF&&fimg){ const [l,tp,r,b]=KF[2], ix=W*l/100, iy=H*tp/100, iw=W*(1-(l+r)/100), ih=H*(1-(tp+b)/100), cx0=110, cy0=100, cw=W-220, ch=H-160, k=Math.min(iw/cw, ih/ch);
     x.translate(ix+(iw-cw*k)/2, iy+(ih-ch*k)/2); x.scale(k,k); x.translate(-cx0,-cy0); }
@@ -209,7 +209,7 @@ function edDraw(){ const {c,t}=ctx(), V=ED.v, mySig=window.Auth&&Auth.sigOf(me()
       ${EX?`<div class="row ce-demo"><span>👁 មើល Demo៖</span>${GR.map(g=>`<button class="chip ${(ED.dx||'A')===g[1]?'on':''}" onclick="Cert._edDemo('dx','${g[1]}')">${g[1]} • ${g[2]}</button>`).join('')}</div>`:''}${EX?'':`<div class="row ce-demo"><span>👁 មើល Demo៖</span>${[['w','សប្តាហ៍'],['m','ខែ'],['y','ឆ្នាំ']].map(([k,l])=>`<button class="chip ${ED.dy===k?'on':''}" onclick="Cert._edDemo('dy','${k}')">${l}</button>`).join('')}<span class="sep"></span><button class="chip ${ED.dg?'':'on'}" onclick="Cert._edDemo('dg',0)">🏆 លេខ ១</button><button class="chip ${ED.dg?'on':''}" onclick="Cert._edDemo('dg',1)">🎯 គោលដៅ</button></div>`}`:''}<div class="ce-g">
     <div class="ce-prev"><img id="ceImg" alt=""><div class="row" style="justify-content:center;gap:6px;margin-top:8px"><button class="btn ghost sm" onclick="Cert._edReset()">↺ លំនាំដើម</button><button class="btn ghost sm" onclick="Cert._edPng()">⬇ PNG</button></div></div>
     <div class="ce-f">
-      <div class="me-f"><span>🖼 ស៊ុម</span><div class="ce-frs">${FRS.map(([k,l])=>`<button class="ce-fr ${V.frame===k?'on':''}" onclick="Cert._edFrame('${k}')">${/^f\d$/.test(k)?`<img src="${BASE}cert-frames/${k}.jpg" alt="">`:`<i class="fr-${k}"></i>`}<small>${l}</small></button>`).join('')}</div></div>
+      <div class="me-f"><span>🖼 ស៊ុម</span><div class="ce-frs">${FRS.map(([k,l])=>`<button class="ce-fr ${V.frame===k?'on':''}" onclick="Cert._edFrame('${k}')">${/^f\d$/.test(k)?`<img src="${BASE}cert-frames/${k}.jpg" alt="">`:window.CertModern&&CertModern.has(k)?`<img src="${CertModern.url(k,160,113)}" alt="">`:`<i class="fr-${k}"></i>`}<small>${l}</small></button>`).join('')}</div></div>
       <div class="me-f"><span>🎨 ពណ៌ប័ណ្ណ</span><div class="row" style="gap:6px">${Object.entries(THEMES).map(([k,p])=>`<button class="ce-th ${V.theme===k?'on':''}" style="background:linear-gradient(135deg,${p[0]},${p[1]})" onclick="Cert._edSet('theme','${k}',1)"></button>`).join('')}</div></div>
       <div class="me-f"><span>🏅 រូបមេដាយ</span><div class="row" style="gap:4px">${[...(CU?['🎁','🌟','🙋','⏰','📈','🤝','🎤','📚','❤️','🎨','⚽','🧹']:[]),'💪','💰','📝','🏆','⭐','🥇','🎓','👑','🌟','A','B','C'].filter((m,i,a)=>a.indexOf(m)===i).map(m=>`<button class="ce-md ${V.medal===m?'on':''}" onclick="Cert._edSet('medal','${m}',1)">${m}</button>`).join('')}<input class="cl-in" style="width:64px" value="${esc(V.medal)}" maxlength="3" oninput="Cert._edSet('medal',this.value)"></div></div>
       ${TP?`<div class="me-f"><span>🔤 ពាក្យជំនួស <small class="note">(ចុចដើម្បីបញ្ចូលក្នុងប្រអប់ដែលកំពុងសរសេរ)</small></span><div class="ce-ph">${(CU?PHC:EX?PHX:PH).map(([k,e])=>`<button class="chip" title="ឧ. ${esc(e)}" onmousedown="event.preventDefault()" onclick="Cert._edIns('${k}')">${k}</button>`).join('')}</div></div>`:''}
