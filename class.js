@@ -519,11 +519,8 @@ function certHtml(c, m, r){
       ${EN?`<div class="ct-reason en ${KM?'':'solo'}">${reasonEn}</div>`:''}
       ${KM&&cf.note?`<div class="ct-note">${esc(cf.note)}</div>`:''}
       ${EN&&cf.noteEn?`<div class="ct-note en">${esc(cf.noteEn)}</div>`:''}
-      <div class="ct-foot">
-        ${showP?sign('P'):'<div></div>'}
-        <div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>
-        ${showT?sign('T'):'<div></div>'}
-      </div>
+      ${showP&&showT?`<div class="ct-foot">${sign('P')}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${sign('T')}</div>`
+        :`<div class="ct-foot one">${showP?sign('P'):''}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T'):''}</div>`}
     </div></div>`;
 }
 function sigBox(k, label){
