@@ -535,9 +535,9 @@ function certHtml(c, m, r, o){
   const reasonKm = tx.rkm ? TP(tx.rkm) : reasonKm0, reasonEn = tx.ren ? TP(tx.ren) : reasonEn0;
   const EK=(k,html)=>ov[k]!=null?ov[k]:html;
   const school = KM&&EN ? [cf.school, cf.schoolEn].filter(Boolean).map(esc).join('<br><small>')+(cf.school&&cf.schoolEn?'</small>':'') : esc(KM?cf.school:(cf.schoolEn||cf.school));
-  const sign = (who) => {
+  const sign = (who, noDate) => {
     const isT=who==='T', img=isT?cf.sigT:cf.sigP, nKm=isT?cf.teacher:cf.principal, nEn=isT?(cf.teacherEn||''):(cf.principalEn||'');
-    const top = isT ? [KM?khDate():'', EN?enDate():''].filter(Boolean) : [KM?'បានឃើញ និងឯកភាព':'', EN&&!KM?'Approved by':''].filter(Boolean);
+    const top = isT ? (noDate?[]:[KM?khDate():'', EN?enDate():''].filter(Boolean)) : [KM?'បានឃើញ និងឯកភាព':'', EN&&!KM?'Approved by':''].filter(Boolean);
     const role = [KM?(isT?'គ្រូបន្ទុកថ្នាក់':'នាយកសាលា'):'', EN?(isT?'Class Teacher':'Principal'):''].filter(Boolean).join(' / ');
     const name = KM&&EN ? [nKm,nEn].filter(Boolean).join(' • ') : (KM?nKm:(nEn||nKm));
     return `<div class="ct-sign">${top.map(t=>`<span class="${/[a-z]/i.test(t)&&!/[ក-៿]/.test(t)?'en':''}">${esc(t)}</span>`).join('')}<span class="role">${esc(role)}</span>
@@ -562,7 +562,7 @@ function certHtml(c, m, r, o){
       ${KM&&(cf.note||ov.note)?`<div class="ct-note" data-ek="note">${EK('note',esc(cf.note))}</div>`:''}
       ${EN&&(cf.noteEn||ov.noteEn)?`<div class="ct-note en" data-ek="noteEn">${EK('noteEn',esc(cf.noteEn))}</div>`:''}
       ${showP&&showT?`<div class="ct-foot">${sign('P')}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${sign('T')}</div>`
-        :`<div class="ct-foot one">${showP?sign('P'):''}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T'):''}</div>`}
+        :`<div class="ct-foot one"><div class="ct-sign ct-date">${KM?`<b>${khDate()}</b>`:''}${EN?`<span class="en">${enDate()}</span>`:''}<em>${[KM?'កាលបរិច្ឆេទ':'',EN?'Date':''].filter(Boolean).join(' / ')}</em></div><div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T',true):sign('P')}</div>`}
     </div></div>`;
 }
 function sigBox(k, label){

@@ -2272,9 +2272,16 @@ body.wb-open{overflow:hidden}
 @media(max-width:560px){ .cl-cscope{grid-template-columns:1fr} }
 
 /* ប័ណ្ណសរសើរប្រចាំខែ — អ្នកចុះហត្ថលេខាតែម្នាក់: ត្រា និងហត្ថលេខា ស្មើគ្នាសងខាង */
-.ct-foot.one{grid-template-columns:1fr 1fr;justify-items:center;padding:0 9%;box-sizing:border-box}
-.ct-foot.one .ct-sign{align-items:center;text-align:center;min-width:240px}
-.ct-foot.one .ct-mid{width:200px}
+.ct-foot.one{grid-template-columns:1fr 190px 1fr;justify-items:center;align-items:end;padding:0 3% 2px;box-sizing:border-box;column-gap:16px}
+.ct-foot.one .ct-sign{align-items:center;text-align:center;width:100%;max-width:280px}
+.ct-foot.one .ct-sign em{min-width:0;width:100%;max-width:250px;white-space:nowrap;overflow:visible}
+.ct-foot.one .ct-date{justify-content:flex-end}
+.ct-foot.one .ct-date b{font-size:16px;font-weight:600}
+.ct-foot.one .ct-date em{font-weight:600;font-size:14px;color:inherit;opacity:.85;margin-top:6px!important}
+.ct-foot.one .ct-mid{width:190px;height:150px}
+/* ខ្សែបូក្រោមត្រានិទ្ទេស — កុំឱ្យលាក់នៅក្រោយផ្ទៃប័ណ្ណ */
+.ct-seal{isolation:isolate;z-index:1}
+.ct-mod .ct-frame{padding-bottom:44px}
 
 /* 💎 ម៉ូតទំនើប ២០ (modern.js) — ផ្ទៃគូរដោយ canvas */
 .ct-mod{background-color:#fff;background-size:100% 100%;background-repeat:no-repeat;padding:34px}
@@ -2297,3 +2304,6 @@ body.wb-open{overflow:hidden}
 .ct-editable{outline:2px dashed rgba(245,158,11,.75);outline-offset:3px;border-radius:4px;cursor:text}
 .ct-editable:focus{outline:2px solid #f59e0b;background:rgba(254,243,199,.55)}
 .ct-ta{resize:vertical;padding:8px 10px;height:auto;font-size:13px;line-height:1.5}
+.ct-foot .ct-mid{height:178px;place-items:start center}
+.ct-foot .ct-medal{top:-6px}
+.ct-foot .ct-seal i{height:40px;bottom:-25px}
