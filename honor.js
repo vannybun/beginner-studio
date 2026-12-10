@@ -110,18 +110,20 @@ async function draw(c, K, scale){ const st=STY.find(s=>s.id===K.sty)||STY[0], P=
   let y=top+(P?206:176); if(dv){ const im=st.dt?tint(dv,st.dt):dv, z=P?440:400, h=z*dv.height/dv.width; x.drawImage(im,(W-z)/2,y,z,h); y+=h+14; } else y+=24;
   if(sub){ x.font=`600 30px ${KH}`; const tw=Math.min(cw, x.measureText(sub).width+70); rr(x,(W-tw)/2,y,tw,54,27); x.fillStyle=st.ink[2]; x.fill(); txt(x, sub, W/2, y+37, tw-40, `600 #px ${KH}`, 28, st.dark?'#1c1206':'#fff'); y+=54; }
   // body
-  const {R}=rows(c,K), bx=P?90:130, bw=W-2*bx, by=y+(P?40:28), foot=P?210:170, bh=H-foot-by;
+  const {R}=rows(c,K), bx=P?90:130, bw=W-2*bx, by=y+(P?40:28), foot=P?320:255, bh=H-foot-by;
   if(!R.length){ txt(x,'មិនទាន់មានទិន្នន័យសម្រាប់រយៈពេលនេះ',W/2,by+bh/2,bw,`600 #px ${KH}`,36,st.ink[1]); }
   else if(K.lay==='podium') await lPodium(x,R,bx,by,bw,bh,st,K,P);
   else if(K.lay==='grid') await lGrid(x,R,bx,by,bw,bh,st,K);
   else await lList(x,R,bx,by,bw,bh,st,K,P);
-  // footer
-  const fy=H-foot+(P?62:52), d=new Date();
-  txt(x, K.note, W/2, fy-6, W-420, `600 #px ${KH}`, 28, st.ink[2]);
-  txt(x, `ថ្ងៃទី ${KD(d.getDate())} ខែ${MK[d.getMonth()]} ឆ្នាំ ${KD(d.getFullYear())}`, P?250:330, fy+66, 360, `#px ${KH}`, 24, st.ink[1]);
-  const sx=W-(P?250:330); x.strokeStyle=st.ink[1]; x.globalAlpha=.5; x.lineWidth=1.5; x.beginPath(); x.moveTo(sx-140,fy+60); x.lineTo(sx+140,fy+60); x.stroke(); x.globalAlpha=1;
-  if(K.sig&&window.Auth&&Auth.sigOf){ const su=Auth.sigOf(me().id); const si=su&&await img(su); if(si){ const h=78, w=Math.min(260,h*si.width/si.height); x.save(); if(st.dark) x.filter='invert(1) brightness(1.6)'; x.drawImage(si,sx-w/2,fy+55-h,w,h); x.restore(); } }
-  txt(x, me().name||'គ្រូបង្រៀន', sx, fy+92, 300, `700 #px ${KH}`, 24, st.ink[1]); txt(x, 'គ្រូបង្រៀន • Teacher', sx, fy+120, 300, `#px ${KH}`, 18, st.ink[1]);
+  // footer — kept inside the area the corner ornaments leave free
+  const d=new Date(), fy=H-foot, lineY=H-(P?215:190), X1=P?W/2-300:W/2-430, X2=P?W/2+300:W/2+430, bwid=P?330:360;
+  txt(x, K.note, W/2, P?fy+30:lineY+6, P?W-600:470, `600 #px ${KH}`, 28, st.ink[2]);
+  const ln=X=>{ x.save(); x.strokeStyle=st.ink[2]; x.globalAlpha=.7; x.lineWidth=1.5; x.beginPath(); x.moveTo(X-bwid/2+20,lineY); x.lineTo(X+bwid/2-20,lineY); x.stroke();
+    x.fillStyle=st.ink[2]; [X-bwid/2+20,X+bwid/2-20].forEach(px=>{ x.beginPath(); x.arc(px,lineY,3.5,0,Math.PI*2); x.fill(); }); x.restore(); };
+  txt(x, `ថ្ងៃទី ${KD(d.getDate())} ខែ${MK[d.getMonth()]} ឆ្នាំ ${KD(d.getFullYear())}`, X1, lineY-14, bwid, `600 #px ${KH}`, 24, st.ink[1]); ln(X1);
+  txt(x, d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}), X1, lineY+32, bwid, `italic #px ${SER}`, 20, st.ink[2]);
+  if(K.sig&&window.Auth&&Auth.sigOf){ const su=Auth.sigOf(me().id); const si=su&&await img(su); if(si){ const h=P?70:62, w=Math.min(bwid-40,h*si.width/si.height); x.save(); if(st.dark) x.filter='invert(1) brightness(1.6)'; x.drawImage(si,X2-w/2,lineY-h-2,w,h); x.restore(); } }
+  ln(X2); txt(x, me().name||'គ្រូបង្រៀន', X2, lineY+32, bwid, `700 #px ${KH}`, 24, st.ink[1]); txt(x, 'គ្រូបង្រៀន • Teacher', X2, lineY+58, bwid, `#px ${KH}`, 18, st.ink[2]);
   return cv; }
 
 function nameLines(x, r, X, Y, w, st, K, big, sm){ txt(x, r.s.name, X, Y, w, `700 #px ${KH}`, big, st.ink[1]);
