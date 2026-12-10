@@ -2315,5 +2315,8 @@ body.wb-open{overflow:hidden}
 .ct-movable{outline:2px dashed rgba(59,130,246,.65);outline-offset:3px;border-radius:4px;cursor:move;position:relative;touch-action:none;user-select:none}
 .ct-movable:hover{outline-color:#2563eb;background:rgba(219,234,254,.35)}
 .ct-dragging{outline:2px solid #2563eb!important;background:rgba(219,234,254,.55);z-index:20}
-.ct-mvh{position:absolute;left:-14px;top:-14px;width:24px;height:24px;border-radius:50%;background:#2563eb;color:#fff;font:700 14px/24px sans-serif;text-align:center;cursor:move;box-shadow:0 2px 6px rgba(0,0,0,.3);z-index:21}
+.ct-hlayer{position:absolute;left:0;top:0;width:0;height:0;z-index:30}
+.ct-mvh{position:absolute;width:22px;height:22px;border-radius:50%;background:#2563eb;color:#fff;font:700 13px/22px sans-serif;text-align:center;cursor:move;box-shadow:0 2px 6px rgba(0,0,0,.3);opacity:.75;touch-action:none;user-select:none}
+.ct-mvh.blk{background:#7c3aed;width:26px;height:26px;line-height:26px;font-size:15px}
+.ct-mvh:hover{opacity:1;transform:scale(1.15)}
 .ct-mvseg{flex:none}.ct-mvseg button{padding:5px 10px;font-size:13px}

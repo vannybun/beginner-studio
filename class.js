@@ -496,18 +496,25 @@ const clean = h => String(h||'').replace(/<(?!\/?(b|strong|i|em|br)\b)[^>]*>/gi,
 function edWire(c, r){ const cf=certCfg(c), key=C.month+':'+r.s.id, ov=(cf.ov||{})[key]||{}, n=$('#ctEdN');
   const oa=cf.ovAll||{};
   if(n) n.innerHTML = ctEd ? `<label style="cursor:pointer"><input type="checkbox" ${ctAll?'checked':''} onchange="Class._ctAll(this.checked)"> អនុវត្តលើគ្រប់ប័ណ្ណ</label> <small>(ចំណងជើង ថ្ងៃខែ គ្រូ/នាយក ពាក្យសរសើរ • ឈ្មោះ និងហេតុផល = ប័ណ្ណនេះតែមួយ)</small> • ${ctMv?'👆 អូសអក្សរណាមួយ ឬចុចអូស ✥ ដើម្បីផ្លាស់ទីប្លុកទាំងមូល':'👆 ចុចលើអក្សរណាមួយនៅលើប័ណ្ណ ដើម្បីកែ'}` + (Object.keys(oa).length?` • <a href="#" onclick="Class._ctAllReset();return false">↺ លុបការកែគ្រប់ប័ណ្ណ</a>`:'') + (Object.keys(ov).length?` • <a href="#" onclick="Class._ctEdReset();return false">↺ ត្រឡប់ដើមវិញ (ប័ណ្ណនេះ)</a>`:'') : (Object.keys(ov).length?'✏️ ប័ណ្ណនេះមានការកែផ្ទាល់':'');
-  if(!ctEd) return; if(ctMv) return mvWire(key);
+  if(!ctEd) return; if(ctMv) return mvWire(key,true);
   document.querySelectorAll('#ctPrev [data-ek]').forEach(el=>{ el.contentEditable='true'; el.spellcheck=false; el.classList.add('ct-editable');
     el.addEventListener('blur',()=>{ const v=clean(el.innerHTML), cf2=certCfg(cls()), k=el.dataset.ek, all=cf2.ov=cf2.ov||{};
       if(ctAll&&GKEY(k)){ cf2.ovAll=Object.assign({},cf2.ovAll,{[k]:v}); Object.values(all).forEach(o=>{ delete o[k]; }); }
-      else { const o=all[key]=all[key]||{}; o[k]=v; } saveC(); }); }); }
-function mvWire(key){ const pv=$('#ctPrev'); if(!pv) return;
-  pv.querySelectorAll('[data-ek],[data-mv]').forEach(el=>{ el.classList.add('ct-movable'); if(el.dataset.mv&&el.tagName!=='IMG'){ const h=document.createElement('span'); h.className='ct-mvh'; h.textContent='✥'; h.title='អូសដើម្បីផ្លាស់ទីប្លុកទាំងមូល'; el.appendChild(h); } });
+      else { const o=all[key]=all[key]||{}; o[k]=v; } saveC(); }); }); mvWire(key,false); }
+function mvWire(key, body){ const pv=$('#ctPrev'); if(!pv) return;
   const cur=el=>{ const m=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(el.style.transform||''); return m?{x:+m[1],y:+m[2]}:{x:0,y:0}; };
-  pv.onpointerdown=e=>{ if(e.target.closest('.ct-sigimg img')) return; const h=e.target.closest('.ct-mvh'); const el=h?h.parentElement:e.target.closest('[data-ek],[data-mv]'); if(!el||!pv.contains(el)) return;
-    e.preventDefault(); e.stopPropagation(); const k=el.dataset.ek||el.dataset.mv, sc=pv.getBoundingClientRect().width/1123, st=cur(el), x0=e.clientX, y0=e.clientY; el.classList.add('ct-dragging'); pv.setPointerCapture&&pv.setPointerCapture(e.pointerId);
-    const mv=ev=>{ const x=st.x+(ev.clientX-x0)/sc, y=st.y+(ev.clientY-y0)/sc; el.style.transform=`translate(${x}px,${y}px)`; };
-    const up=()=>{ pv.removeEventListener('pointermove',mv); pv.removeEventListener('pointerup',up); pv.removeEventListener('pointercancel',up); el.classList.remove('ct-dragging');
+  const els=[...pv.querySelectorAll('[data-ek],[data-mv]')], cert=pv.querySelector('.cert'); if(!cert) return;
+  pv.querySelectorAll('img').forEach(im=>im.draggable=false); pv.ondragstart=e=>e.preventDefault();
+  // ✥ handles live in a layer above the certificate (not inside editable text)
+  const layer=document.createElement('div'); layer.className='ct-hlayer'; cert.appendChild(layer);
+  const place=()=>{ const cr=cert.getBoundingClientRect(), k=cr.width/1123; els.forEach((el,i)=>{ const h=layer.children[i]; if(!h) return; const r=el.getBoundingClientRect(); h.style.left=((r.left-cr.left)/k-12)+'px'; h.style.top=((r.top-cr.top)/k-12)+'px'; }); };
+  els.forEach(el=>{ const h=document.createElement('span'); h.className='ct-mvh'+(el.dataset.mv?' blk':''); h.textContent='✥'; h.title=el.dataset.mv?'អូសដើម្បីផ្លាស់ទីប្លុកទាំងមូល':'អូសដើម្បីផ្លាស់ទី'; h._el=el; layer.appendChild(h); if(body) el.classList.add('ct-movable'); });
+  place();
+  pv.onpointerdown=e=>{ if(e.target.closest('.ct-sigimg img')) return; const h=e.target.closest('.ct-mvh'); const el=h?h._el:(body?e.target.closest('[data-ek],[data-mv]'):null); if(!el||!pv.contains(el)) return;
+    e.preventDefault(); e.stopPropagation(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();
+    const k=el.dataset.ek||el.dataset.mv, sc=(el.getBoundingClientRect().width/(el.offsetWidth||1))||pv.getBoundingClientRect().width/1123, st=cur(el), x0=e.clientX, y0=e.clientY; el.classList.add('ct-dragging'); try{ pv.setPointerCapture(e.pointerId); }catch(x){}
+    const mv=ev=>{ const x=st.x+(ev.clientX-x0)/sc, y=st.y+(ev.clientY-y0)/sc; el.style.transform=`translate(${x}px,${y}px)`; place(); };
+    const up=ev=>{ pv.removeEventListener('pointermove',mv); pv.removeEventListener('pointerup',up); pv.removeEventListener('pointercancel',up); el.classList.remove('ct-dragging'); if(ev&&ev.type==='pointerup') mv(ev);
       const p=cur(el), cf2=certCfg(cls()); if(ctAll){ cf2.posAll=Object.assign({},cf2.posAll,{[k]:p}); Object.values(cf2.pos||{}).forEach(o=>{ delete o[k]; }); } else { cf2.pos=cf2.pos||{}; const o=cf2.pos[key]=cf2.pos[key]||{}; o[k]=p; } saveC(); };
     pv.addEventListener('pointermove',mv); pv.addEventListener('pointerup',up); pv.addEventListener('pointercancel',up); }; }
 function ctTx(k,v){ const cf=certCfg(cls()); cf.tx=Object.assign({},cf.tx); if(v.trim()) cf.tx[k]=v.trim(); else delete cf.tx[k]; saveC(); certRefresh(); }
