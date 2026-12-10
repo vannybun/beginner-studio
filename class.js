@@ -529,11 +529,21 @@ function certHtml(c, m, r){
 function sigBox(k, label){
   const cf=certCfg(cls()), img=cf[k];
   return `<div class="ct-sigbox"><b>${label}</b><div class="ct-sigprev">${img?`<img src="${img}">`:'<span class="note">គ្មានហត្ថលេខា</span>'}</div>
-    <div class="row" style="gap:4px"><label class="btn ghost sm">🖼 រូប<input type="file" accept="image/*" hidden onchange="Class.sigFile('${k}',this.files[0])"></label><button class="btn ghost sm" onclick="Class.sigDraw('${k}')">✍️ គូរ</button>${img?`<button class="btn ghost sm" onclick="Class.certSet('${k}',null)">🗑</button>`:''}</div>
+    <div class="row" style="gap:4px"><label class="btn ghost sm">🖼 រូប<input type="file" accept="image/*" hidden onchange="Class.sigFile('${k}',this.files[0])"></label><button class="btn ghost sm" onclick="Class.sigDraw('${k}')">✍️ គូរ</button>${k==='sigT'&&window.Auth&&Auth.sigOf?`<button class="btn ghost sm" title="ប្រើហត្ថលេខាដែលរក្សាទុកក្នុងគណនីរបស់ខ្ញុំ" onclick="Class._sigMine('${k}')">👤 ហត្ថលេខាខ្ញុំ</button>`:''}${img?`<button class="btn ghost sm" onclick="Class.certSet('${k}',null)">🗑</button>`:''}</div>
     ${img?`<div class="ct-sigctl"><span>ទំហំ</span><input type="range" min="0.4" max="2.2" step="0.05" value="${(cf.sigPos[k==='sigT'?'T':'P']||{}).s||1}" oninput="Class.sigScale('${k==='sigT'?'T':'P'}',+this.value)"><button class="btn ghost sm" title="ដាក់ទីតាំងដើមវិញ" onclick="Class.sigReset('${k==='sigT'?'T':'P'}')">↺</button></div>`:''}</div>`;
 }
+/* 🩹 ហត្ថលេខាចាស់ដែលជាប់ផ្ទៃខ្មៅ (PNG ថ្លាពីមុន) → ធ្វើឱ្យថ្លាវិញ */
+function sigFix(cf){ ['sigT','sigP'].forEach(k=>{ const u=cf[k]; if(!u||(cf._sigOk||{})[k]===u) return; const im=new Image(); im.onload=()=>{
+    const cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height; const x=cv.getContext('2d'); x.drawImage(im,0,0); const d=x.getImageData(0,0,cv.width,cv.height), a=d.data;
+    const W=cv.width, H=cv.height, px=(X,Y)=>{ const i=(Y*W+X)*4; return a[i]<6&&a[i+1]<6&&a[i+2]<6&&a[i+3]>200; };
+    let done=u; if(px(0,0)&&px(W-1,0)&&px(0,H-1)&&px(W-1,H-1)){ for(let i=0;i<a.length;i+=4) if(a[i]<6&&a[i+1]<6&&a[i+2]<6) a[i+3]=0; x.putImageData(d,0,0); done=cv.toDataURL('image/png'); cf[k]=done; }
+    cf._sigOk=Object.assign({},cf._sigOk,{[k]:done}); saveC(); if(done!==u&&$('#ctPrev')) certs(); }; im.src=u; }); }
+function sigMine(k){ const me=window.Auth&&Auth.user&&Auth.user(); if(!me) return; const u=Auth.sigOf(me.id);
+  if(u) return sigClean(u, d=>{ certSet(k,d); toast('✅ ប្រើហត្ថលេខាគណនីរបស់អ្នក'); });
+  if(!window.Sig) return toast('អ្នកមិនទាន់មានហត្ថលេខាក្នុងគណនី');
+  Sig.open('', url=>{ if(!url) return certs(); const usr=Auth.data().users.find(x=>x.id===me.id); if(usr){ usr.sig=url; usr.ts=Date.now(); Auth._saveA&&Auth._saveA(); } sigClean(url, d=>certSet(k,d)); }); }
 function certs(){
-  const c=cls(), cf=certCfg(c), m=C.month;
+  const c=cls(), cf=certCfg(c), m=C.month; sigFix(cf);
   const ap = results(c,m).filter(r=>r.t!=null);
   if(!ap.length) return toast('មិនទាន់មានពិន្ទុសម្រាប់'+monthName(m));
   const KM=cf.lang!=='en', EN=cf.lang!=='km';
@@ -603,7 +613,7 @@ function sigClean(src, cb){
     const sc=Math.min(1, 600/im.width, 220/im.height), w=Math.round(im.width*sc), h=Math.round(im.height*sc);
     const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const x=cv.getContext('2d'); x.drawImage(im,0,0,w,h);
     const d=x.getImageData(0,0,w,h), a=d.data; let minX=w,minY=h,maxX=0,maxY=0;
-    for(let i=0;i<a.length;i+=4){ const l=(a[i]*.3+a[i+1]*.59+a[i+2]*.11); if(l>170){ a[i+3]=0; } else { a[i+3]=Math.min(255,(170-l)*3); const p=i/4, px=p%w, py=(p/w)|0; if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py; } }
+    for(let i=0;i<a.length;i+=4){ const l=(a[i]*.3+a[i+1]*.59+a[i+2]*.11), a0=a[i+3]; if(a0<25||l>170){ a[i+3]=0; } else { a[i+3]=Math.min(a0,255,(170-l)*3); const p=i/4, px=p%w, py=(p/w)|0; if(px<minX)minX=px; if(px>maxX)maxX=px; if(py<minY)minY=py; if(py>maxY)maxY=py; } }
     x.putImageData(d,0,0);
     if(maxX<=minX) return toast('រកមិនឃើញហត្ថលេខាក្នុងរូបទេ');
     const pad=6, cw=maxX-minX+pad*2, ch=maxY-minY+pad*2, o=document.createElement('canvas'); o.width=cw; o.height=ch;
@@ -984,7 +994,7 @@ function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
 window.Class = { _cols:colsOf, _colSum:colSum, _cdef:()=>JSON.parse(JSON.stringify(cls().cols)), _cof:k=>JSON.parse(JSON.stringify(cls().colsM[k])), _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
-  setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
+  _sigMine:sigMine, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
   tSet, tMode, tReset, tGo, tFull, tFullClose, studentsForPicker, avatar, data:()=>C };
 })();
