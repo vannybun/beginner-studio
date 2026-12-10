@@ -2307,3 +2307,7 @@ body.wb-open{overflow:hidden}
 .ct-foot .ct-mid{height:178px;place-items:start center}
 .ct-foot .ct-medal{top:-6px}
 .ct-foot .ct-seal i{height:40px;bottom:-25px}
+/* 🔢 លេខប័ណ្ណ */
+.ct-no{position:absolute;right:26px;top:16px;z-index:3;font-family:var(--kh),var(--en);font-size:13px;font-weight:600;letter-spacing:.5px;color:var(--cb);opacity:.9;white-space:nowrap}
+.ct-khmer .ct-no{right:6px;top:2px}
+.ct-mod .ct-no{right:46px;top:42px}

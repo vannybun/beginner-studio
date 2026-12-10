@@ -483,6 +483,9 @@ function enDate(d){ d=d||new Date(); return `${d.getDate()} ${MONTHS_EN[d.getMon
 const ORD = n => n%100>=11&&n%100<=13 ? n+'th' : n+(['th','st','nd','rd'][n%10]||'th');
 const GRADE_EN = {A:'Excellent',B:'Very Good',C:'Good',D:'Fairly Good',E:'Average',F:'Weak'};
 /* 🎨 ម៉ូតដូចគ្នាទាំងអស់ ឬ តាមនិទ្ទេស (cf.styleBy='grade', cf.gStyle={A:'m03',…}) */
+/* 🔢 លេខប័ណ្ណ៖ កូដថ្នាក់ + YYMM + លេខរៀងសិស្សក្នុងថ្នាក់ (ថេរ មិនប្តូរ) ឧ. K7Q-2611-007 */
+function certNo(c, m, s){ let h=0; for(const ch of String(c.id)) h=(h*31+ch.charCodeAt(0))>>>0; const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code=[0,1,2].map(i=>A[(h>>>(i*5))%A.length]).join('');
+  const i=c.students.findIndex(x=>x.id===s.id); return `${code}-${m.slice(2,4)}${m.slice(5,7)}-${String((i<0?0:i)+1).padStart(3,'0')}`; }
 function styleFor(cf, r){ if(cf.styleBy==='grade'&&cf.gStyle){ const g=grade(r.p)[1]; if(cf.gStyle[g]) return cf.gStyle[g]; } return cf.style; }
 let ctG='A', ctEd=false, ctAll=true;
 const GKEY=k=>!/^(name|latin|rkm|ren)$/.test(k);
@@ -555,7 +558,7 @@ function certHtml(c, m, r, o){
     certStyle=`--ca:${darken(FR.c,.78)};--cb:${darken(FR.c,.6)};--cs:${FR.c};background-image:url(cert-frames/${FR.id}.jpg)`; }
   if(MD) certStyle=`--ca:${MD.pal[0]};--cb:${MD.pal[1]};--cs:${MD.pal[1]};background-image:url(${CertModern.url(st,1123,794)})`;
   return `<div class="cert ct-${FR?'khmer':MD?'mod':st} lang-${L}" style="${certStyle}">${confetti}${st==='wave'?'<svg class="ct-wv t" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 0H1123V70C900 140 700 20 500 70S150 120 0 60Z"/><path class="b" d="M0 0H1123V40C880 100 680 0 480 45S140 90 0 30Z"/></svg><svg class="ct-wv bt" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 140H1123V70C900 0 700 120 500 70S150 20 0 80Z"/><path class="b" d="M0 140H1123V100C880 40 680 140 480 95S140 50 0 110Z"/></svg>':''}${st==='geo'?'<i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>':''}${st==='ribbon'?'<i class="rb1"></i><i class="rb2"></i>':''}
-    <div class="ct-frame" style="${frameStyle}"><div class="ct-c tl">${corner}</div><div class="ct-c tr">${corner}</div><div class="ct-c bl">${corner}</div><div class="ct-c br">${corner}</div>
+    <div class="ct-frame" style="${frameStyle}">${cf.showNo!==false?`<div class="ct-no" data-ek="no">${EK('no',`${KM?'លេខប័ណ្ណ ':''}${EN&&!KM?'No. ':''}${certNo(c,m,r.s)}`)}</div>`:''}<div class="ct-c tl">${corner}</div><div class="ct-c tr">${corner}</div><div class="ct-c bl">${corner}</div><div class="ct-c br">${corner}</div>
       ${school?`<div class="ct-school">${school}</div>`:''}
       ${KM?`<div class="ct-title" data-ek="title">${EK('title',esc(tx.title||'ប័ណ្ណសរសើរ'))}</div>`:`<div class="ct-title en" data-ek="titleEn">${EK('titleEn',esc(tx.titleEn||'Certificate of Achievement'))}</div>`}
       ${KM&&EN?`<div class="ct-sub" data-ek="sub">${EK('sub',esc(tx.sub||'CERTIFICATE OF ACHIEVEMENT'))}</div>`:''}
@@ -623,6 +626,7 @@ function certs(){
         ${KM?`<input class="cl-in w100" value="${esc(cf.note)}" onchange="Class.certSet('note',this.value,1)">`:''}
         ${EN?`<input class="cl-in w100" value="${esc(cf.noteEn)}" onchange="Class.certSet('noteEn',this.value,1)">`:''}
         <label class="km note" style="display:block;margin-top:8px"><input type="checkbox" ${cf.photo?'checked':''} onchange="Class.certSet('photo',this.checked)"> បង្ហាញរូបថតសិស្ស</label>
+        <label class="km note" style="display:block;margin-top:4px"><input type="checkbox" ${cf.showNo!==false?'checked':''} onchange="Class.certSet('showNo',this.checked)"> 🔢 បង្ហាញលេខប័ណ្ណ</label>
       </div>
       <div class="ct-side"><div class="ct-list" id="ctList"></div><div><div class="row ct-edrow"><button class="btn sm ${ctEd?'sun':'ghost'}" onclick="Class._ctEd()">${ctEd?'✅ រួចរាល់ — ឈប់កែ':'✏️ កែអក្សរផ្ទាល់លើប័ណ្ណនេះ'}</button><span class="note" id="ctEdN"></span></div><div class="ct-prevwrap"><div class="ct-prev" id="ctPrev"></div></div>
         <p class="note" style="margin-top:8px">🖐 <b>អូសហត្ថលេខាលើប័ណ្ណខាងលើ</b> ដើម្បីផ្លាស់ទីតាំង • កង់កណ្តុរលើហត្ថលេខា = ពង្រីក/បង្រួម • អនុវត្តលើប័ណ្ណទាំងអស់<br>💡 ហត្ថលេខា៖ ស្កេន ឬថតរូបហត្ថលេខាលើក្រដាសស ហើយជ្រើស «🖼 រូប» — ផ្ទៃសនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិ។ ឬចុច «✍️ គូរ» ដើម្បីចុះហត្ថលេខាដោយកណ្តុរ/ប៊ិចអេក្រង់។</p></div></div>
