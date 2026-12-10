@@ -2291,3 +2291,9 @@ body.wb-open{overflow:hidden}
 .ct-gsty small{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ct-gsty button.on{box-shadow:inset 0 0 0 2px var(--g);background:#fafafa}
 .ct-view .ct-prevwrap{max-width:900px;margin:0 auto}
+
+/* ✏️ កែអក្សរផ្ទាល់លើប័ណ្ណ */
+.ct-edrow{gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.ct-editable{outline:2px dashed rgba(245,158,11,.75);outline-offset:3px;border-radius:4px;cursor:text}
+.ct-editable:focus{outline:2px solid #f59e0b;background:rgba(254,243,199,.55)}
+.ct-ta{resize:vertical;padding:8px 10px;height:auto;font-size:13px;line-height:1.5}

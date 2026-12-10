@@ -154,9 +154,9 @@ function frameDeco(x, fr, pal, W, H){
   else if(fr==='wave'){ const band=(y0,dir,col)=>{ x.fillStyle=col; x.beginPath(); x.moveTo(0,y0); for(let a=0;a<=W;a+=20) x.lineTo(a,y0+dir*(24+18*Math.sin(a/90))); x.lineTo(W,dir<0?0:H); x.lineTo(0,dir<0?0:H); x.fill(); };
     band(70,-1,pal[0]); band(48,-1,pal[1]); band(H-70,1,pal[0]); band(H-48,1,pal[1]); x.strokeStyle=gold; x.lineWidth=2; x.strokeRect(70,110,W-140,H-220); }
 }
-async function draw(t, s, c, over){
+async function draw(t, s, c, over, k){ k=k||1;
   const E={...defs(t,s,c), ...(t.ed||{}), ...(over||{})};
-  const W=1600, H=1130, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d');
+  const W=1600, H=1130, cv=document.createElement('canvas'); cv.width=W*k; cv.height=H*k; const x=cv.getContext('2d'); if(k!==1){ x.scale(k,k); x.imageSmoothingQuality='high'; }
   try{ await document.fonts.load('700 40px "Kantumruy Pro"'); }catch(e){}
   const KH='"Kantumruy Pro","Noto Sans Khmer","Khmer UI",sans-serif', SER='Georgia,"Times New Roman",serif';
   const KF=KFR.find(f=>f[0]===E.frame); let pal=THEMES[E.theme]||THEMES.teal; if(KF&&!E._themeSet) pal=[KF[3],KF[3]]; const MD=window.CertModern&&CertModern.get(E.frame); if(MD&&!E._themeSet) pal=MD.pal;
@@ -192,13 +192,13 @@ async function draw(t, s, c, over){
   return cv;
 }
 /* canvas → image URL; a canvas tainted by a local (file://) frame picture falls back to the drawn frame */
-async function toURL(t,s,c,over,type,q){ let cv=await draw(t,s,c,over); try{ return cv.toDataURL(type||'image/png',q); }catch(e){ cv=await draw(t,s,c,{...(over||{}), frame:'classic'}); toast('⚠️ ស៊ុមក្បាច់ខ្មែរ ប្រើបានលើវេបសាយ (កម្មវិធី offline ប្រើស៊ុមបុរាណជំនួស)'); return cv.toDataURL(type||'image/png',q); } }
+async function toURL(t,s,c,over,type,q,k){ let cv=await draw(t,s,c,over,k); try{ return cv.toDataURL(type||'image/png',q); }catch(e){ cv=await draw(t,s,c,{...(over||{}), frame:'classic'}); toast('⚠️ ស៊ុមក្បាច់ខ្មែរ ប្រើបានលើវេបសាយ (កម្មវិធី offline ប្រើស៊ុមបុរាណជំនួស)'); return cv.toDataURL(type||'image/png',q); } }
 /* ---------- ✏️ teacher edits any certificate before download / send ---------- */
 let ED=null;
 const TFIELDS=[['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ'],['pre','ឃ្លាប្រគល់ជូន'],['kh','ខ្លឹមសារ — 🏆 ចំណាត់ថ្នាក់ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ — 🏆 ចំណាត់ថ្នាក់ (English)','ta'],['khG','ខ្លឹមសារ — 🎯 គោលដៅ (ខ្មែរ)','ta'],['enG','ខ្លឹមសារ — 🎯 គោលដៅ (English)','ta'],['val','លទ្ធផល'],['role','តួនាទីអ្នកចុះហត្ថលេខា']];
 const CFIELDS=[['name','📌 ឈ្មោះគោលបំណង (បង្ហាញក្នុងបញ្ជី និងឱ្យសិស្សឃើញ)'],['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ'],['pre','ឃ្លាប្រគល់ជូន'],['kh','ខ្លឹមសារ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ (English)','ta'],['val','បន្ទាត់លទ្ធផល / ហេតុផល'],['role','តួនាទីអ្នកចុះហត្ថលេខា']];
 const FIELDS=[['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ (សាលា • ថ្នាក់)'],['pre','ឃ្លាប្រគល់ជូន'],['name','ឈ្មោះសិស្ស'],['latin','ឈ្មោះ Latin'],['kh','ខ្លឹមសារ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ (English)','ta'],['val','លទ្ធផល'],['date','កាលបរិច្ឆេទ'],['tn','ឈ្មោះគ្រូ'],['role','តួនាទី']];
-async function edit(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return; if(t.t==='month') return toast('✏️ កែប័ណ្ណប្រចាំខែនៅ 🏅 លទ្ធផលប្រចាំខែ → 🏆 ប័ណ្ណសរសើរ ហើយចុច 📤 ផ្ញើម្តងទៀត'); const s=c.students.find(x=>x.id===t.sid);
+async function edit(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return; if(t.t==='month') return window.Class&&Class._certJump?Class._certJump(cid,t.m,t.sid):null; const s=c.students.find(x=>x.id===t.sid);
   ED={cid, id, v:{...defs(t,s,c), ...(t.ed||{})}}; if(ED.v.sig&&!(Auth.sigOf&&Auth.sigOf(ED.v.sigBy))&&Auth.sigOf(me().id)) ED.v.sigBy=me().id; edDraw(); }
 function ctx(){ const c=findC(ED.cid); if(ED.tpl==='custom'){ const t={id:'demo0000', t:'custom', cp:ED.v, nt:ED.dn||'ឧទាហរណ៍៖ ចូលរួមប្រកួតអានរឿង', dt:dk(new Date()), ts:Date.now(), by:me().id, tn:me().name||''}; return {c, t, s:c.students[0]||{name:'សុខ សុភា', latin:'SOK Sophea'}}; }
   if(ED.tpl==='exam'){ const g=GR.find(x=>x[1]===(ED.dx||'A'))||GR[0], t={id:'demo0000', t:'exam', n:1, g:g[1], v:Math.min(100,g[0]+2), ts:Date.now(), by:me().id, tn:me().name||''}; return {c, t, s:c.students[0]||{name:'សុខ សុភា', latin:'SOK Sophea'}}; }
@@ -232,7 +232,7 @@ function edSet(k,v,re){ if(k==='theme') ED.v._themeSet=1; ED.v[k]=v; re?edDraw()
 function edSave(andSend){ const c=findC(ED.cid), t=CS(c).find(x=>x.id===ED.id), s=c.students.find(x=>x.id===t.sid), D0=defs(t,s,c), ed={};
   Object.keys(ED.v).forEach(k=>{ if(ED.v[k]!==D0[k]) ed[k]=ED.v[k]; }); if(Object.keys(ed).length) t.ed=ed; else delete t.ed;
   closeModal(); if(andSend){ t.st='sent'; t.sent=Date.now(); notify(c,t); toast('📤 បានរក្សាទុក និងផ្ញើ'); } else toast('💾 បានរក្សាទុកការកែ'); redo(); }
-async function edPng(){ const {c,t,s}=ctx(), url=await toURL({...t,ed:{}},s,c,edOver(t,s,c));
+async function edPng(){ const {c,t,s}=ctx(), url=await toURL({...t,ed:{}},s,c,edOver(t,s,c),'image/png',undefined,2);
   const a=document.createElement('a'); a.href=url; a.download=`ប័ណ្ណសរសើរ_${(ED.v.latin||ED.v.name||'student').replace(/\s+/g,'_')}.png`; document.body.appendChild(a); a.click(); a.remove(); }
 function edReset(){ const {c,t,s}=ctx(); ED.v=ED.tpl==='custom'?{...CDEF(c), name:ED.v.name, sigBy:me().id}:ED.tpl?{...tplDef(ED.tpl,c), sigBy:me().id}:defs(t,s,c); edDraw(); }
 function tplEdit(type){ const c=TAB.c; ED={cid:c.id, tpl:type, dy:'m', dg:0, v:{...tplOf(type,c), sigBy:me().id}}; edDraw(); }
@@ -256,13 +256,20 @@ function dlChip(c, t){ const o=dlOf(c,t);
 const dlState = (c,t) => { const o=dlOf(c,t); return !o.acc?'no':(o.d||o.p)?'dl':o.v?'seen':'wait'; };
 async function view(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return;
   if(t.t==='month'){ track(id,'v'); if(!(window.Class&&Class._certOne)) return; modal(`<div class="ct-view"><div class="ct-prevwrap"><div class="ct-prev" id="ctMv">${Class._certOne(c,t)}</div></div>
-      <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព / រក្សាទុក PDF</button></div><p class="note" style="text-align:center">💡 ក្នុងផ្ទាំងបោះពុម្ព ជ្រើស «Save as PDF» ដើម្បីរក្សាទុកក្នុងទូរស័ព្ទ/កុំព្យូទ័រ</p></div>`);
+      <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.png('${cid}','${id}')">⬇ រូបភាពកម្រិតច្បាស់ (PNG)</button><button class="btn sun" onclick="Cert.pdf('${cid}','${id}')">📄 PDF</button><button class="btn ghost" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព</button>${window.Auth&&Auth.role()!=='student'?`<button class="btn ghost" onclick="Cert.edit('${cid}','${id}')">✏️ កែ</button>`:''}</div></div>`);
     document.getElementById('modal').classList.add('wide'); const w=document.querySelector('#modal .ct-prevwrap'), pv=document.getElementById('ctMv'); if(w&&pv) pv.style.setProperty('--pw', w.clientWidth); return; } const s=c.students.find(x=>x.id===t.sid); track(id,'v');
   modal(`<div class="ct-view"><div class="ct-img"><p class="note">⏳ កំពុងរៀបចំ…</p></div>
-    <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.png('${cid}','${id}')">⬇ ទាញយករូបភាព (PNG)</button><button class="btn ghost" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព</button>${window.Auth&&Auth.role()!=='student'?`<button class="btn ghost" onclick="Cert.edit('${cid}','${id}')">✏️ កែ</button>`:''}</div></div>`);
+    <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.png('${cid}','${id}')">⬇ រូបភាពកម្រិតច្បាស់ (PNG)</button><button class="btn sun" onclick="Cert.pdf('${cid}','${id}')">📄 PDF</button><button class="btn ghost" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព</button>${window.Auth&&Auth.role()!=='student'?`<button class="btn ghost" onclick="Cert.edit('${cid}','${id}')">✏️ កែ</button>`:''}</div></div>`);
   document.getElementById('modal').classList.add('wide');
   const url=await toURL(t,s,c); const box=$('.ct-img'); if(box) box.innerHTML=`<img src="${url}" alt="certificate">`; }
-async function png(cid,id){ track(id,'d'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(t&&t.t==='month') return Class._certPrintOne(cid,id); const s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
+const fnm=(s,t,ext)=>`ប័ណ្ណសរសើរ_${(s&&(s.latin||s.name)||'student').replace(/\s+/g,'_')}_${t.t==='month'?t.m:t.t}.${ext}`;
+/* 🖼 រូបកម្រិតច្បាស់ (3200×2260 / ប័ណ្ណប្រចាំខែ 3369×2382) និង 📄 PDF */
+async function hiCanvas(c,t,s,k){ if(t.t==='month') return CertExport.htmlCanvas(Class._certOne(c,t),1123,794,k||3); return draw(t,s,c,null,k||2); }
+async function pdf(cid,id){ track(id,'d'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(!t) return; const s=c.students.find(x=>x.id===t.sid);
+  CertExport.busy(1,'កំពុងបង្កើត PDF…'); try{ const cv=await hiCanvas(c,t,s,t.t==='month'?2.6:2); CertExport.pdf([CertExport.cv2jpeg(cv,.93)], fnm(s,t,'pdf')); }catch(e){ toast('⚠️ មិនអាចបង្កើត PDF បាន — សូមប្រើ 🖨 បោះពុម្ព'); } finally{ CertExport.busy(0); } }
+async function png(cid,id){ track(id,'d'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(!t) return; const s=c.students.find(x=>x.id===t.sid);
+  CertExport.busy(1,'កំពុងរៀបចំរូបភាពកម្រិតច្បាស់…'); try{ const cv=await hiCanvas(c,t,s); CertExport.save(cv.toDataURL('image/png'), fnm(s,t,'png')); }catch(e){ if(t.t==='month') return Class._certPrintOne(cid,id); toast('⚠️ មិនអាចទាញយកបាន'); } finally{ CertExport.busy(0); } }
+async function pngOld(cid,id){ const c=findC(cid), t=CS(c).find(x=>x.id===id); const s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
   const a=document.createElement('a'); a.href=url; a.download=`ប័ណ្ណសរសើរ_${(s&&(s.latin||s.name)||'student').replace(/\s+/g,'_')}_${t.t}.png`; document.body.appendChild(a); a.click(); a.remove(); }
 async function print(cid,id){ track(id,'p'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(t&&t.t==='month') return Class._certPrintOne(cid,id); const s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
   $('#printArea').innerHTML=`<style>@page{size:A4 landscape;margin:0}</style><img src="${url}" style="width:100%;display:block">`; setTimeout(()=>window.print(),300); }
@@ -294,7 +301,7 @@ function tab(el, c){ const sug=suggest(c), ok=CS(c).filter(x=>x.st==='ok'), sent
       <select onchange="Cert._tt('key',this.value)">${opts.map(k=>`<option value="${k}" ${k===key?'selected':''}>${esc(perLabel({y:TT.y,key:k}))}</option>`).join('')}</select></div>
     ${man.length?`<div class="ct-list">${man.map(x=>{ const k=`${TT.t}:${TT.y}:${key}:${x.s.id}`, st=(CS(c).find(v=>v.k===k)||{}).st; const it={k,t:TT.t,sid:x.s.id,p:{y:TT.y,key},rk:x.rk,v:x.v,...(x.goal!=null?{goal:x.goal}:{})};
       return row(c,it, st==='sent'?'<span class="ct-st sent">📤 បានផ្ញើ</span>':st==='ok'?'<span class="ct-st">✅ បានអនុម័ត</span>':`<button class="btn teal sm" onclick='Cert.okItem(${JSON.stringify(it).replace(/'/g,"&#39;")})'>✅ អនុម័ត</button>`); }).join('')}</div>`:'<p class="ct-empty">មិនទាន់មានទិន្នន័យសម្រាប់រយៈពេលនេះ</p>'}</div>
-  <div class="panel"><div class="ct-sh"><h3 class="sec">📜 ប័ណ្ណដែលបានផ្ញើ</h3>${sent.length?`<button class="btn ghost sm" onclick="Cert.dlOpen('${c.id}')">📥 តាមដានការទាញយក</button>`:''}${yrs.length?`<select onchange="Cert._tt('yr',+this.value)">${yrs.map(y=>`<option ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
+  <div class="panel"><div class="ct-sh"><h3 class="sec">📜 ប័ណ្ណដែលបានផ្ញើ</h3>${sent.length?`<button class="btn ghost sm" onclick="Cert.dlOpen('${c.id}')">📥 តាមដានការទាញយក</button><button class="btn ghost sm" onclick="Cert.pdfAll('${c.id}',${yr})">📄 PDF ទាំងអស់ (${yr})</button>`:''}${yrs.length?`<select onchange="Cert._tt('yr',+this.value)">${yrs.map(y=>`<option ${y===yr?'selected':''}>${y}</option>`).join('')}</select>`:''}</div>
     ${sent.length?`<div class="ct-list">${sent.filter(x=>new Date(x.sent||x.ts).getFullYear()===yr).sort((a,b)=>(b.sent||0)-(a.sent||0)).map(x=>row(c,x,`${dlChip(c,x)}<button class="btn ghost sm" onclick="Cert.view('${c.id}','${x.id}')">👁</button><button class="btn ghost sm" title="កែ" onclick="Cert.edit('${c.id}','${x.id}')">✏️</button><button class="btn ghost sm" onclick="Cert.png('${c.id}','${x.id}')">⬇</button><button class="btn ghost sm" title="ដកហូតប័ណ្ណ" onclick="Cert.revoke('${x.id}')">🗑</button>`)).join('')}</div>`:'<p class="ct-empty">មិនទាន់បានផ្ញើប័ណ្ណ</p>'}</div>`;
   TAB={el, c, sug}; }
 let TAB=null;
@@ -415,7 +422,10 @@ function awGo(send){ const c=findC(AW.cid), p=lib().find(x=>x.id===AW.pid); if(!
     if(send){ x.sent=Date.now(); } CS(c).push(x); if(send) notify(c,x); n++; });
   closeModal(); if(TAB&&TAB.c&&TAB.c.id!==c.id&&window.Class&&Class._save) Class._save(); redo(); toast(send?`📤 បានផ្ញើប័ណ្ណ «${p.name}» ទៅសិស្ស ${n} នាក់ 🎉`:`✅ បានបង្កើតប័ណ្ណ ${n} — ចុច 📤 ផ្ញើ ពេលរួចរាល់`);
   if(send&&window.pageConfetti) pageConfetti(); }
-window.Cert = { _vals:(c,t,p)=>{ const E=entries(c); return c.students.map(s=>({s, v:value(E[s.id],t,p)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v); }, _fmtT:fmtT, _riel:riel, _perLabel:perLabel, _perEn:perEn, award, _pNew:()=>{ PTHEN=null; pNew(); }, _pEdit:pEdit, _pSave:pSave, _pDup:pDup, _pDel:pDel, _edDn:v=>{ ED.dn=v; edPrev(); },
+async function pdfAll(cid, yr){ const c=findC(cid); if(!c) return; const L=CS(c).filter(x=>x.st==='sent'&&new Date(x.sent||x.ts).getFullYear()===yr).sort((a,b)=>(a.sent||0)-(b.sent||0)); if(!L.length) return; const pages=[];
+  try{ for(let i=0;i<L.length;i++){ CertExport.busy(1,`កំពុងបង្កើត PDF… ${i+1}/${L.length}`); const t=L[i], s=c.students.find(x=>x.id===t.sid); if(!s) continue; const cv=await hiCanvas(c,t,s,t.t==='month'?2.2:1.6); pages.push(CertExport.cv2jpeg(cv,.88)); }
+    CertExport.pdf(pages,`ប័ណ្ណសរសើរ_${c.name.replace(/\s+/g,'_')}_${yr}.pdf`); toast(`📄 បានបង្កើត PDF ${pages.length} ទំព័រ`); }catch(e){ toast('⚠️ មិនអាចបង្កើត PDF បាន'); } finally{ CertExport.busy(0); } }
+window.Cert = { pdf, pdfAll, _vals:(c,t,p)=>{ const E=entries(c); return c.students.map(s=>({s, v:value(E[s.id],t,p)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v); }, _fmtT:fmtT, _riel:riel, _perLabel:perLabel, _perEn:perEn, award, _pNew:()=>{ PTHEN=null; pNew(); }, _pEdit:pEdit, _pSave:pSave, _pDup:pDup, _pDel:pDel, _edDn:v=>{ ED.dn=v; edPrev(); },
   _aw:(k,v)=>{ AW[k]=v; if(k==='cid'){ AW.sel=new Set(); AW.q=''; } awDraw(); }, _awNew:()=>{ PTHEN={cid:AW.cid}; pNew(); },
   _awQ:v=>{ AW.q=v; const pos=v.length; awDraw(); const i=document.querySelector('.aw-tools input[placeholder^="🔍"]'); if(i){ i.focus(); i.setSelectionRange(pos,pos); } },
   _awT:id=>{ AW.sel.has(id)?AW.sel.delete(id):AW.sel.add(id); awDraw(); }, _awV:(k,v)=>{ AW[k]=v; awPrev(); },

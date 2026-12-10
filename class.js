@@ -484,7 +484,20 @@ const ORD = n => n%100>=11&&n%100<=13 ? n+'th' : n+(['th','st','nd','rd'][n%10]|
 const GRADE_EN = {A:'Excellent',B:'Very Good',C:'Good',D:'Fairly Good',E:'Average',F:'Weak'};
 /* 🎨 ម៉ូតដូចគ្នាទាំងអស់ ឬ តាមនិទ្ទេស (cf.styleBy='grade', cf.gStyle={A:'m03',…}) */
 function styleFor(cf, r){ if(cf.styleBy==='grade'&&cf.gStyle){ const g=grade(r.p)[1]; if(cf.gStyle[g]) return cf.gStyle[g]; } return cf.style; }
-let ctG='A';
+let ctG='A', ctEd=false;
+const clean = h => String(h||'').replace(/<(?!\/?(b|strong|i|em|br)\b)[^>]*>/gi,'').replace(/&nbsp;/g,' ').trim();
+/* ✏️ កែអក្សរផ្ទាល់លើប័ណ្ណ (សិស្សម្នាក់ៗ) → cf.ov['YYYY-MM:sid'][key] */
+function edWire(c, r){ const cf=certCfg(c), key=C.month+':'+r.s.id, ov=(cf.ov||{})[key]||{}, n=$('#ctEdN');
+  if(n) n.innerHTML = ctEd ? '👆 ចុចលើអក្សរណាមួយនៅលើប័ណ្ណ ដើម្បីកែ' + (Object.keys(ov).length?` • <a href="#" onclick="Class._ctEdReset();return false">↺ ត្រឡប់ដើមវិញ (ប័ណ្ណនេះ)</a>`:'') : (Object.keys(ov).length?'✏️ ប័ណ្ណនេះមានការកែផ្ទាល់':'');
+  if(!ctEd) return; document.querySelectorAll('#ctPrev [data-ek]').forEach(el=>{ el.contentEditable='true'; el.spellcheck=false; el.classList.add('ct-editable');
+    el.addEventListener('blur',()=>{ const v=clean(el.innerHTML), cf2=certCfg(cls()); const all=cf2.ov=cf2.ov||{}, o=all[key]=all[key]||{}; o[el.dataset.ek]=v; saveC(); }); }); }
+function ctTx(k,v){ const cf=certCfg(cls()); cf.tx=Object.assign({},cf.tx); if(v.trim()) cf.tx[k]=v.trim(); else delete cf.tx[k]; saveC(); certRefresh(); }
+async function ctImg(){ const c=cls(), list=certPick(c,C.month), r=list[ctSel]; if(!r) return; CertExport.busy(1,'កំពុងរៀបចំរូបភាពកម្រិតច្បាស់…');
+  try{ const cv=await CertExport.htmlCanvas(certHtml(c,C.month,r),1123,794,3); CertExport.save(cv.toDataURL('image/png'),`ប័ណ្ណសរសើរ_${(r.s.latin||r.s.name).replace(/\s+/g,'_')}_${C.month}.png`); }catch(e){ toast('⚠️ មិនអាចទាញយករូបភាពបាន — សូមប្រើ 🖨 បោះពុម្ព'); } finally{ CertExport.busy(0); } }
+async function ctPdf(){ const c=cls(), list=certPick(c,C.month); if(!list.length) return; const pages=[];
+  try{ for(let i=0;i<list.length;i++){ CertExport.busy(1,`កំពុងបង្កើត PDF… ${i+1}/${list.length}`); const cv=await CertExport.htmlCanvas(certHtml(c,C.month,list[i]),1123,794,2.4); pages.push(CertExport.cv2jpeg(cv,.9)); }
+    CertExport.pdf(pages,`ប័ណ្ណសរសើរ_${c.name.replace(/\s+/g,'_')}_${C.month}.pdf`); toast(`📄 បានបង្កើត PDF ${pages.length} ទំព័រ`); }catch(e){ toast('⚠️ មិនអាចបង្កើត PDF បាន — សូមប្រើ 🖨 បោះពុម្ព → Save as PDF'); } finally{ CertExport.busy(0); } }
+function certJump(cid, m, sid){ if(!C.classes.some(x=>x.id===cid)) return; C.cur=cid; C.month=m; saveC(); const list=certPick(cls(),m); const i=list.findIndex(r=>r.s.id===sid); ctSel=Math.max(0,i); ctEd=true; certs(); }
 function certStyle(id){ const c=cls(), cf=certCfg(c); if(cf.styleBy==='grade'){ cf.gStyle=Object.assign({},cf.gStyle,{[ctG]:id}); saveC(); certs(); } else certSet('style',id); }
 /* 📤 ផ្ញើប័ណ្ណប្រចាំខែឱ្យសិស្សមើល → c.certs (t:'month') ដូចប័ណ្ណផ្សេងៗ (មើល • បោះពុម្ព • តាមដាន • ដកហូត ក្នុង 🏅 ប័ណ្ណសរសើរ) */
 function mSent(c,m){ return (c.certs||[]).filter(x=>x.t==='month'&&x.m===m&&x.st==='sent'); }
@@ -506,15 +519,21 @@ function certOne(c, t){ const s=c&&c.students.find(v=>v.id===t.sid); return s?ce
 function certHtml(c, m, r, o){
   o=o||{}; const cf=certCfg(c), g=grade(r.p), mode=o.mode||cf.mode, st=o.st||styleFor(cf,r), [y,mm]=m.split('-'), L=cf.lang, KM=L!=='en', EN=L!=='km';
   const medal = r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':'🏅';
-  const reasonKm = mode==='rank'
+  const ov=(o.ov!==undefined?o.ov:((cf.ov||{})[m+':'+r.s.id]))||{}, tx=cf.tx||{};
+  const reasonKm0 = mode==='rank'
     ? `ដែលទទួលបាន <b>ចំណាត់ថ្នាក់លេខ ${toKhNum(r.rank)}</b> ប្រចាំខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)} • ថ្នាក់ ${esc(c.name)}`
     : `ដែលទទួលបាន <b>និទ្ទេស ${g[1]} (${g[2]})</b> ប្រចាំខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)} • ថ្នាក់ ${esc(c.name)}`;
-  const reasonEn = mode==='rank'
+  const reasonEn0 = mode==='rank'
     ? `for achieving <b>${ORD(r.rank)} place</b> in ${MONTHS_EN[+mm-1]} ${y} • Class ${esc(c.name)}`
     : `for achieving <b>Grade ${g[1]} (${GRADE_EN[g[1]]})</b> in ${MONTHS_EN[+mm-1]} ${y} • Class ${esc(c.name)}`;
   const corner = `<svg viewBox="0 0 100 100"><path d="M4 4 H60 M4 4 V60" /><path d="M14 14 H44 M14 14 V44"/><circle cx="14" cy="14" r="5"/><path d="M24 4 C40 20 20 40 4 24"/></svg>`;
   const seal = `<div class="ct-seal"><svg viewBox="0 0 120 120">${Array.from({length:24},(_,i)=>`<path d="M60 60 L${60+58*Math.cos(i*Math.PI/12)} ${60+58*Math.sin(i*Math.PI/12)} L${60+58*Math.cos((i+.5)*Math.PI/12)} ${60+58*Math.sin((i+.5)*Math.PI/12)}Z"/>`).join('')}<circle cx="60" cy="60" r="44"/></svg><span>${mode==='rank'?(KM?toKhNum(r.rank):r.rank):g[1]}</span><i></i><i></i></div>`;
   const confetti = st==='kids' ? Array.from({length:26},(_,i)=>`<b class="cf" style="left:${(i*37)%100}%;top:${(i*53)%100}%;transform:rotate(${i*41}deg);background:${['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7'][i%5]}"></b>`).join('') : '';
+  const PHV={'{ឈ្មោះ}':esc(r.s.name),'{name}':esc(r.s.latin||r.s.name),'{ថ្នាក់}':esc(c.name),'{class}':esc(c.name),'{ចំណាត់ថ្នាក់}':`<b>ចំណាត់ថ្នាក់លេខ ${toKhNum(r.rank)}</b>`,'{rank}':`<b>${ORD(r.rank)} place</b>`,
+    '{និទ្ទេស}':`<b>និទ្ទេស ${g[1]} (${g[2]})</b>`,'{grade}':`<b>Grade ${g[1]} (${GRADE_EN[g[1]]})</b>`,'{ខែ}':`ខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)}`,'{month}':`${MONTHS_EN[+mm-1]} ${y}`,'{ពិន្ទុ}':`${+(+r.p).toFixed(1)}%`,'{pct}':`${+(+r.p).toFixed(1)}%`};
+  const TP=v=>esc(v).replace(/\{[^}]+\}/g,k=>PHV[k]!=null?PHV[k]:k);
+  const reasonKm = tx.rkm ? TP(tx.rkm) : reasonKm0, reasonEn = tx.ren ? TP(tx.ren) : reasonEn0;
+  const EK=(k,html)=>ov[k]!=null?ov[k]:html;
   const school = KM&&EN ? [cf.school, cf.schoolEn].filter(Boolean).map(esc).join('<br><small>')+(cf.school&&cf.schoolEn?'</small>':'') : esc(KM?cf.school:(cf.schoolEn||cf.school));
   const sign = (who) => {
     const isT=who==='T', img=isT?cf.sigT:cf.sigP, nKm=isT?cf.teacher:cf.principal, nEn=isT?(cf.teacherEn||''):(cf.principalEn||'');
@@ -534,14 +553,14 @@ function certHtml(c, m, r, o){
   return `<div class="cert ct-${FR?'khmer':MD?'mod':st} lang-${L}" style="${certStyle}">${confetti}${st==='wave'?'<svg class="ct-wv t" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 0H1123V70C900 140 700 20 500 70S150 120 0 60Z"/><path class="b" d="M0 0H1123V40C880 100 680 0 480 45S140 90 0 30Z"/></svg><svg class="ct-wv bt" viewBox="0 0 1123 140" preserveAspectRatio="none"><path d="M0 140H1123V70C900 0 700 120 500 70S150 20 0 80Z"/><path class="b" d="M0 140H1123V100C880 40 680 140 480 95S140 50 0 110Z"/></svg>':''}${st==='geo'?'<i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i>':''}${st==='ribbon'?'<i class="rb1"></i><i class="rb2"></i>':''}
     <div class="ct-frame" style="${frameStyle}"><div class="ct-c tl">${corner}</div><div class="ct-c tr">${corner}</div><div class="ct-c bl">${corner}</div><div class="ct-c br">${corner}</div>
       ${school?`<div class="ct-school">${school}</div>`:''}
-      ${KM?`<div class="ct-title">ប័ណ្ណសរសើរ</div>`:`<div class="ct-title en">Certificate of Achievement</div>`}
-      ${KM&&EN?`<div class="ct-sub">CERTIFICATE OF ACHIEVEMENT</div>`:''}
-      <div class="ct-pres">${[KM?'សូមប្រគល់ជូន':'', EN?'This certificate is proudly presented to':''].filter(Boolean).join(' • ')}</div>
-      <div class="ct-who">${cf.photo&&r.s.photo?`<img src="${r.s.photo}">`:''}<div>${KM||!r.s.latin?`<div class="ct-name">${esc(r.s.name)}</div>${EN&&r.s.latin?`<div class="ct-latin">${esc(r.s.latin)}</div>`:''}`:`<div class="ct-name en">${esc(r.s.latin)}</div>`}</div></div>
-      ${KM?`<div class="ct-reason">${reasonKm}</div>`:''}
-      ${EN?`<div class="ct-reason en ${KM?'':'solo'}">${reasonEn}</div>`:''}
-      ${KM&&cf.note?`<div class="ct-note">${esc(cf.note)}</div>`:''}
-      ${EN&&cf.noteEn?`<div class="ct-note en">${esc(cf.noteEn)}</div>`:''}
+      ${KM?`<div class="ct-title" data-ek="title">${EK('title',esc(tx.title||'ប័ណ្ណសរសើរ'))}</div>`:`<div class="ct-title en" data-ek="titleEn">${EK('titleEn',esc(tx.titleEn||'Certificate of Achievement'))}</div>`}
+      ${KM&&EN?`<div class="ct-sub" data-ek="sub">${EK('sub',esc(tx.sub||'CERTIFICATE OF ACHIEVEMENT'))}</div>`:''}
+      <div class="ct-pres" data-ek="pres">${EK('pres',esc(tx.pres||[KM?'សូមប្រគល់ជូន':'', EN?'This certificate is proudly presented to':''].filter(Boolean).join(' • ')))}</div>
+      <div class="ct-who">${cf.photo&&r.s.photo?`<img src="${r.s.photo}">`:''}<div>${KM||!r.s.latin?`<div class="ct-name" data-ek="name">${EK('name',esc(r.s.name))}</div>${EN&&r.s.latin?`<div class="ct-latin" data-ek="latin">${EK('latin',esc(r.s.latin))}</div>`:''}`:`<div class="ct-name en" data-ek="latin">${EK('latin',esc(r.s.latin))}</div>`}</div></div>
+      ${KM?`<div class="ct-reason" data-ek="rkm">${EK('rkm',reasonKm)}</div>`:''}
+      ${EN?`<div class="ct-reason en ${KM?'':'solo'}" data-ek="ren">${EK('ren',reasonEn)}</div>`:''}
+      ${KM&&(cf.note||ov.note)?`<div class="ct-note" data-ek="note">${EK('note',esc(cf.note))}</div>`:''}
+      ${EN&&(cf.noteEn||ov.noteEn)?`<div class="ct-note en" data-ek="noteEn">${EK('noteEn',esc(cf.noteEn))}</div>`:''}
       ${showP&&showT?`<div class="ct-foot">${sign('P')}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${sign('T')}</div>`
         :`<div class="ct-foot one">${showP?sign('P'):''}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T'):''}</div>`}
     </div></div>`;
@@ -589,15 +608,22 @@ function certs(){
         <div class="ct-seg">${[['both','នាយក + គ្រូ'],['teacher','គ្រូតែម្តង'],['principal','នាយកតែម្តង']].map(x=>`<button class="${cf.signers===x[0]?'on':''}" onclick="Class.certSet('signers','${x[0]}')">${x[1]}</button>`).join('')}</div>
         ${cf.signers!=='teacher'?`<div class="ct-person"><span>👔 នាយកសាលា</span>${KM?`<input class="cl-in" value="${esc(cf.principal)}" placeholder="ឈ្មោះ (ខ្មែរ)" onchange="Class.certSet('principal',this.value,1)">`:''}${EN?`<input class="cl-in" value="${esc(cf.principalEn)}" placeholder="Name (English)" onchange="Class.certSet('principalEn',this.value,1)">`:''}${sigBox('sigP','ហត្ថលេខានាយក')}</div>`:''}
         ${cf.signers!=='principal'?`<div class="ct-person"><span>👩‍🏫 គ្រូបន្ទុកថ្នាក់</span>${KM?`<input class="cl-in" value="${esc(cf.teacher)}" placeholder="ឈ្មោះ (ខ្មែរ)" onchange="Class.certSet('teacher',this.value,1)">`:''}${EN?`<input class="cl-in" value="${esc(cf.teacherEn)}" placeholder="Name (English)" onchange="Class.certSet('teacherEn',this.value,1)">`:''}${sigBox('sigT','ហត្ថលេខាគ្រូ')}</div>`:''}
+        <label class="lbl">✏️ ខ្លឹមសារលើប័ណ្ណ (គ្រប់ប័ណ្ណ) <small class="note">ទុកទទេ = លំនាំដើម</small></label>
+        ${KM?`<input class="cl-in w100" value="${esc((cf.tx||{}).title||'')}" placeholder="ចំណងជើង៖ ប័ណ្ណសរសើរ" onchange="Class._ctTx('title',this.value)">`:`<input class="cl-in w100" value="${esc((cf.tx||{}).titleEn||'')}" placeholder="Title: Certificate of Achievement" onchange="Class._ctTx('titleEn',this.value)">`}
+        ${KM&&EN?`<input class="cl-in w100" value="${esc((cf.tx||{}).sub||'')}" placeholder="CERTIFICATE OF ACHIEVEMENT" onchange="Class._ctTx('sub',this.value)">`:''}
+        <input class="cl-in w100" value="${esc((cf.tx||{}).pres||'')}" placeholder="សូមប្រគល់ជូន • This certificate is proudly presented to" onchange="Class._ctTx('pres',this.value)">
+        ${KM?`<textarea class="cl-in w100 ct-ta" rows="2" placeholder="ហេតុផល (ខ្មែរ)៖ ដែលទទួលបាន {${cf.mode==='rank'?'ចំណាត់ថ្នាក់':'និទ្ទេស'}} ប្រចាំ{ខែ} • ថ្នាក់ {ថ្នាក់}" onchange="Class._ctTx('rkm',this.value)">${esc((cf.tx||{}).rkm||'')}</textarea>`:''}
+        ${EN?`<textarea class="cl-in w100 ct-ta" rows="2" placeholder="Reason (English): for achieving {${cf.mode==='rank'?'rank':'grade'}} in {month} • Class {class}" onchange="Class._ctTx('ren',this.value)">${esc((cf.tx||{}).ren||'')}</textarea>`:''}
+        <p class="note" style="margin:2px 0 6px">ពាក្យជំនួស៖ {ឈ្មោះ} {ចំណាត់ថ្នាក់} {និទ្ទេស} {ខែ} {ថ្នាក់} {ពិន្ទុ} • {name} {rank} {grade} {month} {class} {pct}</p>
         <label class="lbl">💬 ពាក្យសរសើរ</label>
         ${KM?`<input class="cl-in w100" value="${esc(cf.note)}" onchange="Class.certSet('note',this.value,1)">`:''}
         ${EN?`<input class="cl-in w100" value="${esc(cf.noteEn)}" onchange="Class.certSet('noteEn',this.value,1)">`:''}
         <label class="km note" style="display:block;margin-top:8px"><input type="checkbox" ${cf.photo?'checked':''} onchange="Class.certSet('photo',this.checked)"> បង្ហាញរូបថតសិស្ស</label>
       </div>
-      <div class="ct-side"><div class="ct-list" id="ctList"></div><div><div class="ct-prevwrap"><div class="ct-prev" id="ctPrev"></div></div>
+      <div class="ct-side"><div class="ct-list" id="ctList"></div><div><div class="row ct-edrow"><button class="btn sm ${ctEd?'sun':'ghost'}" onclick="Class._ctEd()">${ctEd?'✅ រួចរាល់ — ឈប់កែ':'✏️ កែអក្សរផ្ទាល់លើប័ណ្ណនេះ'}</button><span class="note" id="ctEdN"></span></div><div class="ct-prevwrap"><div class="ct-prev" id="ctPrev"></div></div>
         <p class="note" style="margin-top:8px">🖐 <b>អូសហត្ថលេខាលើប័ណ្ណខាងលើ</b> ដើម្បីផ្លាស់ទីតាំង • កង់កណ្តុរលើហត្ថលេខា = ពង្រីក/បង្រួម • អនុវត្តលើប័ណ្ណទាំងអស់<br>💡 ហត្ថលេខា៖ ស្កេន ឬថតរូបហត្ថលេខាលើក្រដាសស ហើយជ្រើស «🖼 រូប» — ផ្ទៃសនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិ។ ឬចុច «✍️ គូរ» ដើម្បីចុះហត្ថលេខាដោយកណ្តុរ/ប៊ិចអេក្រង់។</p></div></div>
     </div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button><span class="note" id="ctSentN" style="margin-right:auto"></span><button class="btn teal" id="ctSend" onclick="Class._certSend()">📤 ផ្ញើឱ្យសិស្សមើល</button><button class="btn sun" id="ctPrint" onclick="Class.certPrint()">🖨 បោះពុម្ព / PDF</button></div>`);
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button><span class="note" id="ctSentN" style="margin-right:auto"></span><button class="btn ghost" id="ctImg" onclick="Class._ctImg()">⬇ រូបភាព (ប័ណ្ណនេះ)</button><button class="btn ghost" id="ctPdf" onclick="Class._ctPdf()">📄 PDF ទាំងអស់</button><button class="btn teal" id="ctSend" onclick="Class._certSend()">📤 ផ្ញើឱ្យសិស្សមើល</button><button class="btn sun" id="ctPrint" onclick="Class.certPrint()">🖨 បោះពុម្ព / PDF</button></div>`);
   $('#modal').classList.add('wide','xwide');
   certRefresh();
 }
@@ -607,6 +633,8 @@ function certRefresh(){
   ctSel=Math.min(ctSel, Math.max(0,list.length-1));
   $('#ctList').innerHTML = list.length ? `<div class="note">📜 ប័ណ្ណ ${list.length} សន្លឹក</div>` + list.map((r,i)=>`<button class="${i===ctSel?'on':''}" onclick="Class.certShow(${i})">${avatar(r.s,28)}<span>${esc(r.s.name)}</span><i>${r.rank} • ${grade(r.p)[1]}</i></button>`).join('') : `<div class="note" style="padding:20px">គ្មានសិស្សត្រូវនឹងលក្ខខណ្ឌនេះទេ</div>`;
   $('#ctPrev').innerHTML = list.length ? certHtml(c,C.month,list[ctSel]) : '';
+  if(list.length) edWire(c, list[ctSel]);
+  { const b1=$('#ctPdf'); if(b1){ b1.disabled=!list.length; b1.textContent=`📄 PDF ទាំងអស់ (${list.length})`; } const b2=$('#ctImg'); if(b2) b2.disabled=!list.length; }
   const w=$('.ct-prevwrap'); if(w) $('#ctPrev').style.setProperty('--pw', w.clientWidth);
   $('#ctPrint').disabled=!list.length; $('#ctPrint').textContent=`🖨 បោះពុម្ព ${list.length} សន្លឹក / PDF`;
   { const sb=$('#ctSend'), sn=mSent(c,C.month); if(sb){ sb.disabled=!list.length; sb.textContent=`📤 ផ្ញើឱ្យសិស្សមើល (${list.length})`; } const n=$('#ctSentN'); if(n) n.innerHTML=sn.length?`✅ បានផ្ញើ${monthName(C.month)} ${sn.length} សន្លឹក • មើល/ដកហូតក្នុង 🏅 ប័ណ្ណសរសើរ`:''; }
@@ -1017,7 +1045,7 @@ function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
 window.Class = { _cols:colsOf, _colSum:colSum, _cdef:()=>JSON.parse(JSON.stringify(cls().cols)), _cof:k=>JSON.parse(JSON.stringify(cls().colsM[k])), _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
-  _sigMine:sigMine, _certStyle:certStyle, _ctG:g=>{ ctG=g; certs(); }, _certSend:certSend, _certOne:certOne, _certPrintOne:certPrintOne, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
+  _sigMine:sigMine, _ctTx:ctTx, _ctImg:ctImg, _ctPdf:ctPdf, _ctEd:()=>{ ctEd=!ctEd; certs(); }, _ctEdReset:()=>{ const c=cls(), cf=certCfg(c), r=certPick(c,C.month)[ctSel]; if(r&&cf.ov){ delete cf.ov[C.month+':'+r.s.id]; saveC(); } certRefresh(); }, _certJump:certJump, _certStyle:certStyle, _ctG:g=>{ ctG=g; certs(); }, _certSend:certSend, _certOne:certOne, _certPrintOne:certPrintOne, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
   tSet, tMode, tReset, tGo, tFull, tFullClose, studentsForPicker, avatar, data:()=>C };
 })();
