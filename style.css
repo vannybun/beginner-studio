@@ -2232,3 +2232,31 @@ body.wb-open{overflow:hidden}
 .aw-act{gap:8px;margin-top:14px;align-items:center}
 .aw-act .btn:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:760px){ .aw-g{grid-template-columns:1fr} .aw-st{max-height:260px} }
+
+/* ===================== 🏆 តារាងកិត្តិយស (honor roll) ===================== */
+.hn-h{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.hn-g{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:20px;align-items:start}
+.hn-set{display:flex;flex-direction:column;gap:8px}
+.hn-l{font-family:var(--kh);font-weight:700;font-size:14px;margin-top:6px}.hn-l small{font-weight:400;color:var(--mute)}.hn-l a{font-weight:400;font-size:12px;margin-left:6px}
+.hn-seg{display:flex;flex-wrap:wrap;gap:4px;background:#f1ede3;border-radius:12px;padding:3px}
+.hn-seg button{flex:1 1 auto;padding:7px 10px;border-radius:9px;font-family:var(--kh);font-size:13px;color:var(--ink2);cursor:pointer;background:none;white-space:nowrap}
+.hn-seg button.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 2px 6px -2px rgba(0,0,0,.25)}
+.hn-sel{width:100%}
+.hn-sty{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hn-sty button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font-family:var(--kh);font-size:12px;transition:transform .15s}
+.hn-sty button:hover{transform:translateY(-2px)}
+.hn-sty i{position:relative;display:block;width:100%;aspect-ratio:1/1.1;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.hn-sty i em{position:absolute;left:3px;top:3px;width:55%;height:55%}
+.hn-sty i u{position:absolute;left:25%;right:25%;top:44%;height:7px;border-radius:4px;opacity:.9}
+.hn-sty button.on{box-shadow:inset 0 0 0 3px #7c3aed,0 6px 14px -8px #7c3aed}
+.hn-man{display:flex;flex-wrap:wrap;gap:4px;max-height:200px;overflow:auto;padding:6px;border-radius:12px;background:#faf7f0;box-shadow:inset 0 0 0 1px var(--line)}
+.hn-man button{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-family:var(--kh);font-size:12px;cursor:pointer}
+.hn-man button.on{background:#fef3c7;box-shadow:inset 0 0 0 2px #f59e0b}.hn-man b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#f59e0b;color:#fff;font-size:11px}
+.hn-tx summary{cursor:pointer;font-family:var(--kh);font-weight:700;margin:6px 0}.hn-tx .me-f{display:block;margin:6px 0}.hn-tx .cl-in{width:100%;box-sizing:border-box}
+.hn-pv{position:sticky;top:10px}
+.hn-img{background:#e7e3da;border-radius:14px;padding:12px;display:grid;place-items:center;min-height:300px}
+.hn-img img{width:100%;max-width:560px;border-radius:4px;box-shadow:0 14px 30px -14px rgba(0,0,0,.55)}
+.hn-img.l img{max-width:100%}
+.hn-act{justify-content:center;gap:8px;margin-top:10px}
+.hn-big img{width:100%;border-radius:6px}
+@media(max-width:860px){ .hn-g{grid-template-columns:1fr} .hn-pv{position:static} }

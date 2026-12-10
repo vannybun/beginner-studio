@@ -107,7 +107,7 @@ const TGROUPS = [
   ['people','👩‍🎓','សិស្ស','បញ្ជី គណនី ក្រុម', [['students','👩‍🎓 បញ្ជីសិស្ស'],['accounts','🔑 គណនីសិស្ស'],['groups','👥 បង្កើតក្រុម']]],
   ['watch','📡','តាមដាន','កំពុងរៀន វត្តមាន វឌ្ឍនភាព', [['online','🟢 កំពុងរៀន'],['attend','🙋 វត្តមាន'],['track','📊 វឌ្ឍនភាព'],['pending','⏳ មិនទាន់ធ្វើ']]],
   ['marks','📝','ពិន្ទុ','ដាក់ពិន្ទុ លទ្ធផល ចំណាត់ថ្នាក់', [['scores','✏️ ដាក់ពិន្ទុ'],['results','🏅 លទ្ធផលប្រចាំខែ'],['year','📈 សរុបឆ្នាំ'],['rank','🏆 ចំណាត់ថ្នាក់']]],
-  ['award','🎁','លើកទឹកចិត្ត','រង្វាន់ ប័ណ្ណ លុយ', [['reward','🎁 រង្វាន់'],['cert','🏅 ប័ណ្ណសរសើរ'],['money','💰 លុយសិស្ស']]],
+  ['award','🎁','លើកទឹកចិត្ត','រង្វាន់ ប័ណ្ណ លុយ', [['reward','🎁 រង្វាន់'],['cert','🏅 ប័ណ្ណសរសើរ'],['honor','🏆 តារាងកិត្តិយស'],['money','💰 លុយសិស្ស']]],
   ['talk','💬','ទំនាក់ទំនង','ជូនដំណឹង ឆាត', [['notify','📣 ជូនដំណឹង'],['chat','💬 ឆាតសិស្ស']]],
   ['tools','🛠','មេរៀន & ឧបករណ៍','បើកមេរៀន នាឡិកា', [['unlock','🔓 បើក/កាលវិភាគមេរៀន'],['timer','⏱ នាឡិកា']]]
 ];
@@ -143,7 +143,7 @@ function render(t){ reloadC(); applyProfiles();
   }
   $('#main').innerHTML = head + tabsHtml() + `<div id="clTab"></div>`;
   document.querySelectorAll('#main .cl-grp .on, #main .cl-sub .on').forEach(on=>{ const p=on.parentElement; if(p.scrollWidth>p.clientWidth) p.scrollLeft=on.offsetLeft-p.clientWidth/2+on.offsetWidth/2; });
-  ({students:tStudents, scores:tScores, results:tResults, year:tYear, groups:tGroups, timer:tTimer, track:c=>Track.tab(c), unlock:tUnlock, attend:tAttend, reward:tReward, money:c=>{ if(window.Money) Money.classPanel($('#clTab'), c); }, pending:c=>{ if(window.Pending) Pending.tab($('#clTab'), c); }, online:c=>{ if(window.Online) Online.tab($('#clTab'), c); }, cert:c=>{ if(window.Cert) Cert.tab($('#clTab'),c); }, notify:c=>{ if(window.Notify) Notify.teacherTab($('#clTab'), c); }, chat:c=>{ if(window.Chat) Chat.teacherTab($('#clTab'), c); }, rank:c=>{ Rank._target(()=>Class.render('rank')); Rank.page($('#clTab'), c, {staff:true, head:false}); }, accounts:c=>{ $('#clTab').innerHTML=Auth.accountsPanel(c); }})[tab](c);
+  ({students:tStudents, scores:tScores, results:tResults, year:tYear, groups:tGroups, timer:tTimer, track:c=>Track.tab(c), unlock:tUnlock, attend:tAttend, reward:tReward, money:c=>{ if(window.Money) Money.classPanel($('#clTab'), c); }, pending:c=>{ if(window.Pending) Pending.tab($('#clTab'), c); }, online:c=>{ if(window.Online) Online.tab($('#clTab'), c); }, cert:c=>{ if(window.Cert) Cert.tab($('#clTab'),c); }, honor:c=>{ if(window.Honor) Honor.tab($('#clTab'),c); }, notify:c=>{ if(window.Notify) Notify.teacherTab($('#clTab'), c); }, chat:c=>{ if(window.Chat) Chat.teacherTab($('#clTab'), c); }, rank:c=>{ Rank._target(()=>Class.render('rank')); Rank.page($('#clTab'), c, {staff:true, head:false}); }, accounts:c=>{ $('#clTab').innerHTML=Auth.accountsPanel(c); }})[tab](c);
 }
 
 /* ---------- 🔓 teacher unlocks units (for students who studied before) ---------- */

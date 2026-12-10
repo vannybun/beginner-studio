@@ -411,7 +411,7 @@ function awGo(send){ const c=findC(AW.cid), p=lib().find(x=>x.id===AW.pid); if(!
     if(send){ x.sent=Date.now(); } CS(c).push(x); if(send) notify(c,x); n++; });
   closeModal(); if(TAB&&TAB.c&&TAB.c.id!==c.id&&window.Class&&Class._save) Class._save(); redo(); toast(send?`📤 បានផ្ញើប័ណ្ណ «${p.name}» ទៅសិស្ស ${n} នាក់ 🎉`:`✅ បានបង្កើតប័ណ្ណ ${n} — ចុច 📤 ផ្ញើ ពេលរួចរាល់`);
   if(send&&window.pageConfetti) pageConfetti(); }
-window.Cert = { award, _pNew:()=>{ PTHEN=null; pNew(); }, _pEdit:pEdit, _pSave:pSave, _pDup:pDup, _pDel:pDel, _edDn:v=>{ ED.dn=v; edPrev(); },
+window.Cert = { _vals:(c,t,p)=>{ const E=entries(c); return c.students.map(s=>({s, v:value(E[s.id],t,p)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v); }, _fmtT:fmtT, _riel:riel, _perLabel:perLabel, _perEn:perEn, award, _pNew:()=>{ PTHEN=null; pNew(); }, _pEdit:pEdit, _pSave:pSave, _pDup:pDup, _pDel:pDel, _edDn:v=>{ ED.dn=v; edPrev(); },
   _aw:(k,v)=>{ AW[k]=v; if(k==='cid'){ AW.sel=new Set(); AW.q=''; } awDraw(); }, _awNew:()=>{ PTHEN={cid:AW.cid}; pNew(); },
   _awQ:v=>{ AW.q=v; const pos=v.length; awDraw(); const i=document.querySelector('.aw-tools input[placeholder^="🔍"]'); if(i){ i.focus(); i.setSelectionRange(pos,pos); } },
   _awT:id=>{ AW.sel.has(id)?AW.sel.delete(id):AW.sel.add(id); awDraw(); }, _awV:(k,v)=>{ AW[k]=v; awPrev(); },
