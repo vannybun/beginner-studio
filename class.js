@@ -484,13 +484,16 @@ const ORD = n => n%100>=11&&n%100<=13 ? n+'th' : n+(['th','st','nd','rd'][n%10]|
 const GRADE_EN = {A:'Excellent',B:'Very Good',C:'Good',D:'Fairly Good',E:'Average',F:'Weak'};
 /* 🎨 ម៉ូតដូចគ្នាទាំងអស់ ឬ តាមនិទ្ទេស (cf.styleBy='grade', cf.gStyle={A:'m03',…}) */
 /* 🔢 លេខប័ណ្ណ៖ កូដថ្នាក់ + YYMM + លេខរៀងសិស្សក្នុងថ្នាក់ (ថេរ មិនប្តូរ) ឧ. K7Q-2611-007 */
-function certNo(c, m, s){ let h=0; for(const ch of String(c.id)) h=(h*31+ch.charCodeAt(0))>>>0; const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code=[0,1,2].map(i=>A[(h>>>(i*5))%A.length]).join('');
-  const i=c.students.findIndex(x=>x.id===s.id); return `${code}-${m.slice(2,4)}${m.slice(5,7)}-${String((i<0?0:i)+1).padStart(3,'0')}`; }
+function certNo(c, m, s){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const fnv=(str,seed)=>{ let h=seed>>>0; for(const ch of str){ h^=ch.charCodeAt(0); h=Math.imul(h,16777619)>>>0; } h^=h>>>13; h=Math.imul(h,0x5bd1e995)>>>0; h^=h>>>15; return h>>>0; };
+  const enc=(h,n)=>{ let o=''; for(let i=0;i<n;i++){ o+=A[h%32]; h=Math.floor(h/32); } return o; };
+  const k=c.id+'|'+m+'|'+s.id, a=enc(fnv(k,2166136261),4), b=enc(fnv(k,0x9747b28c),3), chk=A[[...(a+b)].reduce((t,ch,i)=>t+A.indexOf(ch)*(i+3),0)%32];
+  return `${m.slice(2,4)}${m.slice(5,7)}-${a}-${b}${chk}`; }
 /* ✥ ទីតាំងខ្លឹមសារដែលគ្រូអូសផ្លាស់ទី (cf.posAll / cf.pos['YYYY-MM:sid']) */
 const PAPPLY=(P,h)=>h.replace(/data-(ek|mv)="([^"]+)"/g,(m0,t,k)=>P[k]&&(P[k].x||P[k].y)?`${m0} style="transform:translate(${Math.round(P[k].x)}px,${Math.round(P[k].y)}px)"`:m0);
 function styleFor(cf, r){ if(cf.styleBy==='grade'&&cf.gStyle){ const g=grade(r.p)[1]; if(cf.gStyle[g]) return cf.gStyle[g]; } return cf.style; }
 let ctG='A', ctEd=false, ctAll=true, ctMv=false;
-const GKEY=k=>!/^(name|latin|rkm|ren)$/.test(k);
+const GKEY=k=>!/^(name|latin|rkm|ren|no)$/.test(k);
 const clean = h => String(h||'').replace(/<(?!\/?(b|strong|i|em|br)\b)[^>]*>/gi,'').replace(/&nbsp;/g,' ').trim();
 /* ✏️ កែអក្សរផ្ទាល់លើប័ណ្ណ (សិស្សម្នាក់ៗ) → cf.ov['YYYY-MM:sid'][key] */
 function edWire(c, r){ const cf=certCfg(c), key=C.month+':'+r.s.id, ov=(cf.ov||{})[key]||{}, n=$('#ctEdN');
@@ -559,7 +562,7 @@ function certHtml(c, m, r, o){
     '{និទ្ទេស}':`<b>និទ្ទេស ${g[1]} (${g[2]})</b>`,'{grade}':`<b>Grade ${g[1]} (${GRADE_EN[g[1]]})</b>`,'{ខែ}':`ខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)}`,'{month}':`${MONTHS_EN[+mm-1]} ${y}`,'{ពិន្ទុ}':`${+(+r.p).toFixed(1)}%`,'{pct}':`${+(+r.p).toFixed(1)}%`};
   const TP=v=>esc(v).replace(/\{[^}]+\}/g,k=>PHV[k]!=null?PHV[k]:k);
   const reasonKm = tx.rkm ? TP(tx.rkm) : reasonKm0, reasonEn = tx.ren ? TP(tx.ren) : reasonEn0;
-  const OA=cf.ovAll||{}, EK=(k,html)=>ov[k]!=null?ov[k]:OA[k]!=null?OA[k]:html;
+  const OA=Object.assign({},cf.ovAll||{}); delete OA.no; const EK=(k,html)=>ov[k]!=null?ov[k]:OA[k]!=null?OA[k]:html;
   const school = KM&&EN ? [cf.school, cf.schoolEn].filter(Boolean).map(esc).join('<br><small>')+(cf.school&&cf.schoolEn?'</small>':'') : esc(KM?cf.school:(cf.schoolEn||cf.school));
   const sign = (who, noDate) => {
     const isT=who==='T', img=isT?cf.sigT:cf.sigP, nKm=isT?cf.teacher:cf.principal, nEn=isT?(cf.teacherEn||''):(cf.principalEn||'');
