@@ -484,13 +484,17 @@ const ORD = n => n%100>=11&&n%100<=13 ? n+'th' : n+(['th','st','nd','rd'][n%10]|
 const GRADE_EN = {A:'Excellent',B:'Very Good',C:'Good',D:'Fairly Good',E:'Average',F:'Weak'};
 /* 🎨 ម៉ូតដូចគ្នាទាំងអស់ ឬ តាមនិទ្ទេស (cf.styleBy='grade', cf.gStyle={A:'m03',…}) */
 function styleFor(cf, r){ if(cf.styleBy==='grade'&&cf.gStyle){ const g=grade(r.p)[1]; if(cf.gStyle[g]) return cf.gStyle[g]; } return cf.style; }
-let ctG='A', ctEd=false;
+let ctG='A', ctEd=false, ctAll=true;
+const GKEY=k=>!/^(name|latin|rkm|ren)$/.test(k);
 const clean = h => String(h||'').replace(/<(?!\/?(b|strong|i|em|br)\b)[^>]*>/gi,'').replace(/&nbsp;/g,' ').trim();
 /* ✏️ កែអក្សរផ្ទាល់លើប័ណ្ណ (សិស្សម្នាក់ៗ) → cf.ov['YYYY-MM:sid'][key] */
 function edWire(c, r){ const cf=certCfg(c), key=C.month+':'+r.s.id, ov=(cf.ov||{})[key]||{}, n=$('#ctEdN');
-  if(n) n.innerHTML = ctEd ? '👆 ចុចលើអក្សរណាមួយនៅលើប័ណ្ណ ដើម្បីកែ' + (Object.keys(ov).length?` • <a href="#" onclick="Class._ctEdReset();return false">↺ ត្រឡប់ដើមវិញ (ប័ណ្ណនេះ)</a>`:'') : (Object.keys(ov).length?'✏️ ប័ណ្ណនេះមានការកែផ្ទាល់':'');
+  const oa=cf.ovAll||{};
+  if(n) n.innerHTML = ctEd ? `<label style="cursor:pointer"><input type="checkbox" ${ctAll?'checked':''} onchange="Class._ctAll(this.checked)"> អនុវត្តលើគ្រប់ប័ណ្ណ</label> <small>(ចំណងជើង ថ្ងៃខែ គ្រូ/នាយក ពាក្យសរសើរ • ឈ្មោះ និងហេតុផល = ប័ណ្ណនេះតែមួយ)</small> • 👆 ចុចលើអក្សរណាមួយនៅលើប័ណ្ណ ដើម្បីកែ` + (Object.keys(oa).length?` • <a href="#" onclick="Class._ctAllReset();return false">↺ លុបការកែគ្រប់ប័ណ្ណ</a>`:'') + (Object.keys(ov).length?` • <a href="#" onclick="Class._ctEdReset();return false">↺ ត្រឡប់ដើមវិញ (ប័ណ្ណនេះ)</a>`:'') : (Object.keys(ov).length?'✏️ ប័ណ្ណនេះមានការកែផ្ទាល់':'');
   if(!ctEd) return; document.querySelectorAll('#ctPrev [data-ek]').forEach(el=>{ el.contentEditable='true'; el.spellcheck=false; el.classList.add('ct-editable');
-    el.addEventListener('blur',()=>{ const v=clean(el.innerHTML), cf2=certCfg(cls()); const all=cf2.ov=cf2.ov||{}, o=all[key]=all[key]||{}; o[el.dataset.ek]=v; saveC(); }); }); }
+    el.addEventListener('blur',()=>{ const v=clean(el.innerHTML), cf2=certCfg(cls()), k=el.dataset.ek, all=cf2.ov=cf2.ov||{};
+      if(ctAll&&GKEY(k)){ cf2.ovAll=Object.assign({},cf2.ovAll,{[k]:v}); Object.values(all).forEach(o=>{ delete o[k]; }); }
+      else { const o=all[key]=all[key]||{}; o[k]=v; } saveC(); }); }); }
 function ctTx(k,v){ const cf=certCfg(cls()); cf.tx=Object.assign({},cf.tx); if(v.trim()) cf.tx[k]=v.trim(); else delete cf.tx[k]; saveC(); certRefresh(); }
 async function ctImg(){ const c=cls(), list=certPick(c,C.month), r=list[ctSel]; if(!r) return; CertExport.busy(1,'កំពុងរៀបចំរូបភាពកម្រិតច្បាស់…');
   try{ const cv=await CertExport.htmlCanvas(certHtml(c,C.month,r),1123,794,3); CertExport.save(cv.toDataURL('image/png'),`ប័ណ្ណសរសើរ_${(r.s.latin||r.s.name).replace(/\s+/g,'_')}_${C.month}.png`); }catch(e){ toast('⚠️ មិនអាចទាញយករូបភាពបាន — សូមប្រើ 🖨 បោះពុម្ព'); } finally{ CertExport.busy(0); } }
@@ -533,15 +537,15 @@ function certHtml(c, m, r, o){
     '{និទ្ទេស}':`<b>និទ្ទេស ${g[1]} (${g[2]})</b>`,'{grade}':`<b>Grade ${g[1]} (${GRADE_EN[g[1]]})</b>`,'{ខែ}':`ខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)}`,'{month}':`${MONTHS_EN[+mm-1]} ${y}`,'{ពិន្ទុ}':`${+(+r.p).toFixed(1)}%`,'{pct}':`${+(+r.p).toFixed(1)}%`};
   const TP=v=>esc(v).replace(/\{[^}]+\}/g,k=>PHV[k]!=null?PHV[k]:k);
   const reasonKm = tx.rkm ? TP(tx.rkm) : reasonKm0, reasonEn = tx.ren ? TP(tx.ren) : reasonEn0;
-  const EK=(k,html)=>ov[k]!=null?ov[k]:html;
+  const OA=cf.ovAll||{}, EK=(k,html)=>ov[k]!=null?ov[k]:OA[k]!=null?OA[k]:html;
   const school = KM&&EN ? [cf.school, cf.schoolEn].filter(Boolean).map(esc).join('<br><small>')+(cf.school&&cf.schoolEn?'</small>':'') : esc(KM?cf.school:(cf.schoolEn||cf.school));
   const sign = (who, noDate) => {
     const isT=who==='T', img=isT?cf.sigT:cf.sigP, nKm=isT?cf.teacher:cf.principal, nEn=isT?(cf.teacherEn||''):(cf.principalEn||'');
     const top = isT ? (noDate?[]:[KM?khDate():'', EN?enDate():''].filter(Boolean)) : [KM?'បានឃើញ និងឯកភាព':'', EN&&!KM?'Approved by':''].filter(Boolean);
     const role = [KM?(isT?'គ្រូបន្ទុកថ្នាក់':'នាយកសាលា'):'', EN?(isT?'Class Teacher':'Principal'):''].filter(Boolean).join(' / ');
     const name = KM&&EN ? [nKm,nEn].filter(Boolean).join(' • ') : (KM?nKm:(nEn||nKm));
-    return `<div class="ct-sign">${top.map(t=>`<span class="${/[a-z]/i.test(t)&&!/[ក-៿]/.test(t)?'en':''}">${esc(t)}</span>`).join('')}<span class="role">${esc(role)}</span>
-      <div class="ct-sigimg">${img?`<img src="${img}" alt="" data-sig="${who}" style="transform:translate(${(cf.sigPos[who]||{}).x||0}px,${(cf.sigPos[who]||{}).y||0}px) scale(${(cf.sigPos[who]||{}).s||1})">`:''}</div><em>${esc(name)||'&nbsp;'}</em></div>`;
+    return `<div class="ct-sign">${top.map((t,i)=>`<span class="${/[a-z]/i.test(t)&&!/[ក-៿]/.test(t)?'en':''}" data-ek="top${who}${i}">${EK('top'+who+i,esc(t))}</span>`).join('')}<span class="role" data-ek="role${who}">${EK('role'+who,esc(role))}</span>
+      <div class="ct-sigimg">${img?`<img src="${img}" alt="" data-sig="${who}" style="transform:translate(${(cf.sigPos[who]||{}).x||0}px,${(cf.sigPos[who]||{}).y||0}px) scale(${(cf.sigPos[who]||{}).s||1})">`:''}</div><em data-ek="name${who}">${EK('name'+who,esc(name))||'&nbsp;'}</em></div>`;
   };
   const showP = cf.signers!=='teacher', showT = cf.signers!=='principal';
   const FR = FRAMES.find(f=>f.id===st), MD = window.CertModern&&CertModern.get(st);
@@ -562,7 +566,7 @@ function certHtml(c, m, r, o){
       ${KM&&(cf.note||ov.note)?`<div class="ct-note" data-ek="note">${EK('note',esc(cf.note))}</div>`:''}
       ${EN&&(cf.noteEn||ov.noteEn)?`<div class="ct-note en" data-ek="noteEn">${EK('noteEn',esc(cf.noteEn))}</div>`:''}
       ${showP&&showT?`<div class="ct-foot">${sign('P')}<div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${sign('T')}</div>`
-        :`<div class="ct-foot one"><div class="ct-sign ct-date">${KM?`<b>${khDate()}</b>`:''}${EN?`<span class="en">${enDate()}</span>`:''}<em>${[KM?'កាលបរិច្ឆេទ':'',EN?'Date':''].filter(Boolean).join(' / ')}</em></div><div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T',true):sign('P')}</div>`}
+        :`<div class="ct-foot one"><div class="ct-sign ct-date">${KM?`<b data-ek="dkm">${EK('dkm',khDate())}</b>`:''}${EN?`<span class="en" data-ek="den">${EK('den',enDate())}</span>`:''}<em data-ek="dcap">${EK('dcap',[KM?'កាលបរិច្ឆេទ':'',EN?'Date':''].filter(Boolean).join(' / '))}</em></div><div class="ct-mid">${seal}<div class="ct-medal">${medal}</div></div>${showT?sign('T',true):sign('P')}</div>`}
     </div></div>`;
 }
 function sigBox(k, label){
@@ -1045,7 +1049,7 @@ function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
 window.Class = { _cols:colsOf, _colSum:colSum, _cdef:()=>JSON.parse(JSON.stringify(cls().cols)), _cof:k=>JSON.parse(JSON.stringify(cls().colsM[k])), _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
-  _sigMine:sigMine, _ctTx:ctTx, _ctImg:ctImg, _ctPdf:ctPdf, _ctEd:()=>{ ctEd=!ctEd; certs(); }, _ctEdReset:()=>{ const c=cls(), cf=certCfg(c), r=certPick(c,C.month)[ctSel]; if(r&&cf.ov){ delete cf.ov[C.month+':'+r.s.id]; saveC(); } certRefresh(); }, _certJump:certJump, _certStyle:certStyle, _ctG:g=>{ ctG=g; certs(); }, _certSend:certSend, _certOne:certOne, _certPrintOne:certPrintOne, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
+  _sigMine:sigMine, _ctTx:ctTx, _ctImg:ctImg, _ctPdf:ctPdf, _ctEd:()=>{ ctEd=!ctEd; certs(); }, _ctAll:v=>{ ctAll=v; }, _ctAllReset:()=>{ const cf=certCfg(cls()); delete cf.ovAll; saveC(); certRefresh(); }, _ctEdReset:()=>{ const c=cls(), cf=certCfg(c), r=certPick(c,C.month)[ctSel]; if(r&&cf.ov){ delete cf.ov[C.month+':'+r.s.id]; saveC(); } certRefresh(); }, _certJump:certJump, _certStyle:certStyle, _ctG:g=>{ ctG=g; certs(); }, _certSend:certSend, _certOne:certOne, _certPrintOne:certPrintOne, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
   tSet, tMode, tReset, tGo, tFull, tFullClose, studentsForPicker, avatar, data:()=>C };
 })();
