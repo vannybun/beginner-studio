@@ -29,7 +29,7 @@ const dm = k => { const d=D(k); return d.getDate()+'/'+(d.getMonth()+1); };
 function perLabel(p){ if(p.y==='w') return `សប្តាហ៍ ${dm(p.key)}–${dm(addD(p.key,6))}/${p.key.slice(0,4)}`; if(p.y==='m'){ const [y,m]=p.key.split('-'); return `ខែ${MK[+m-1]} ${y}`; } return `ឆ្នាំ ${p.key}`; }
 function perEn(p){ if(p.y==='w') return `Week of ${D(p.key).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}`; if(p.y==='m'){ const [y,m]=p.key.split('-'); return `${MEN[+m-1]} ${y}`; } return `Year ${p.key}`; }
 const gradeOf = pct => GR.find(g=>pct>=g[0]);
-const TYPES = {busy:['💪','សិស្សឧស្សាហ៍រៀនជាងគេ','Most Hard-working Student'], rich:['💰','សិស្សប្រឹងរៀនរកលុយបានច្រើនជាងគេ','Top Learning Earner'], exam:['📝','ប្រឡងបញ្ចប់មេរៀនជាប់និទ្ទេស','Unit Test Achievement'], custom:['🎁','ប័ណ្ណសរសើរពិសេស','Special Award']};
+const TYPES = {busy:['💪','សិស្សឧស្សាហ៍រៀនជាងគេ','Most Hard-working Student'], rich:['💰','សិស្សប្រឹងរៀនរកលុយបានច្រើនជាងគេ','Top Learning Earner'], exam:['📝','ប្រឡងបញ្ចប់មេរៀនជាប់និទ្ទេស','Unit Test Achievement'], custom:['🎁','ប័ណ្ណសរសើរពិសេស','Special Award'], month:['🏆','ប័ណ្ណសរសើរប្រចាំខែ','Monthly Certificate']};
 
 /* ---------- numbers from the shared board (each student pushes a small summary) ---------- */
 function entries(c){ const B=J(BK)||{}, out={}; Object.values(B).forEach(e=>{ if(e&&e.c===c.id&&e.s&&(!out[e.s]||(e.ts||0)>(out[e.s].ts||0))) out[e.s]=e; }); return out; }
@@ -63,6 +63,7 @@ function suggest(c){ const P=periods(), out=[];
 
 /* ---------- certificate picture (canvas → PNG) ---------- */
 function lines(t){ const T=TYPES[t.t];
+  if(t.t==='month'){ const [y,m]=(t.m||'').split('-'), per=`ខែ${MK[+m-1]||''} ${y||''}`; return {title:t.mode==='rank'?`ចំណាត់ថ្នាក់លេខ ${KD(t.rk)} ${per}`:`និទ្ទេស ${t.g} ${per}`, en:'', val:`${t.p}%${t.mode==='rank'?' • និទ្ទេស '+t.g:''}`, big:t.mode==='rank'?MED[t.rk]:t.g}; }
   if(t.t==='custom'){ const cp=t.cp||{}; return {title:cp.name||T[1], en:cp.titleEn||T[2], val:t.nt||MK2(new Date(t.dt?t.dt+'T12:00:00':(t.sent||t.ts||Date.now()))), big:cp.medal||'🎁'}; }
   if(t.t==='exam'){ const g=GR.find(x=>x[1]===t.g)||GR[4]; return {title:`បានប្រឡងបញ្ចប់ Unit ${t.n} ជាប់និទ្ទេស ${g[1]} (${g[2]})`, en:`for passing the Unit ${t.n} test with grade ${g[1]} — ${g[3]} (${t.v}%)`, val:`${t.v}% • និទ្ទេស ${g[1]}`, big:g[1]}; }
   if(!t.rk){ const gtxt=t.t==='busy'?fmtT(t.goal||0):riel(t.goal||0); return {title:`${t.t==='busy'?'សិស្សឧស្សាហ៍ — រៀនបានគ្រប់':'សិស្សពូកែ — រកលុយពីការរៀនបានគ្រប់'} ${gtxt} ${perLabel(t.p)}`, en:`${t.t==='busy'?'Hard-working Student — studied':'Smart Earner — earned'} over ${t.t==='busy'?Math.round((t.goal||0)/360)/10+' hours':Math.round(t.goal||0).toLocaleString('en-US')+' riel'} — ${perEn(t.p)}`, val:t.t==='busy'?'រៀនបាន '+fmtT(t.v):'រកបាន '+riel(t.v), big:'🏅'}; }
@@ -197,7 +198,7 @@ let ED=null;
 const TFIELDS=[['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ'],['pre','ឃ្លាប្រគល់ជូន'],['kh','ខ្លឹមសារ — 🏆 ចំណាត់ថ្នាក់ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ — 🏆 ចំណាត់ថ្នាក់ (English)','ta'],['khG','ខ្លឹមសារ — 🎯 គោលដៅ (ខ្មែរ)','ta'],['enG','ខ្លឹមសារ — 🎯 គោលដៅ (English)','ta'],['val','លទ្ធផល'],['role','តួនាទីអ្នកចុះហត្ថលេខា']];
 const CFIELDS=[['name','📌 ឈ្មោះគោលបំណង (បង្ហាញក្នុងបញ្ជី និងឱ្យសិស្សឃើញ)'],['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ'],['pre','ឃ្លាប្រគល់ជូន'],['kh','ខ្លឹមសារ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ (English)','ta'],['val','បន្ទាត់លទ្ធផល / ហេតុផល'],['role','តួនាទីអ្នកចុះហត្ថលេខា']];
 const FIELDS=[['title','ចំណងជើង'],['titleEn','ចំណងជើង (English)'],['head','បន្ទាត់ខាងលើ (សាលា • ថ្នាក់)'],['pre','ឃ្លាប្រគល់ជូន'],['name','ឈ្មោះសិស្ស'],['latin','ឈ្មោះ Latin'],['kh','ខ្លឹមសារ (ខ្មែរ)','ta'],['en','ខ្លឹមសារ (English)','ta'],['val','លទ្ធផល'],['date','កាលបរិច្ឆេទ'],['tn','ឈ្មោះគ្រូ'],['role','តួនាទី']];
-async function edit(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return; const s=c.students.find(x=>x.id===t.sid);
+async function edit(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return; if(t.t==='month') return toast('✏️ កែប័ណ្ណប្រចាំខែនៅ 🏅 លទ្ធផលប្រចាំខែ → 🏆 ប័ណ្ណសរសើរ ហើយចុច 📤 ផ្ញើម្តងទៀត'); const s=c.students.find(x=>x.id===t.sid);
   ED={cid, id, v:{...defs(t,s,c), ...(t.ed||{})}}; if(ED.v.sig&&!(Auth.sigOf&&Auth.sigOf(ED.v.sigBy))&&Auth.sigOf(me().id)) ED.v.sigBy=me().id; edDraw(); }
 function ctx(){ const c=findC(ED.cid); if(ED.tpl==='custom'){ const t={id:'demo0000', t:'custom', cp:ED.v, nt:ED.dn||'ឧទាហរណ៍៖ ចូលរួមប្រកួតអានរឿង', dt:dk(new Date()), ts:Date.now(), by:me().id, tn:me().name||''}; return {c, t, s:c.students[0]||{name:'សុខ សុភា', latin:'SOK Sophea'}}; }
   if(ED.tpl==='exam'){ const g=GR.find(x=>x[1]===(ED.dx||'A'))||GR[0], t={id:'demo0000', t:'exam', n:1, g:g[1], v:Math.min(100,g[0]+2), ts:Date.now(), by:me().id, tn:me().name||''}; return {c, t, s:c.students[0]||{name:'សុខ សុភា', latin:'SOK Sophea'}}; }
@@ -253,21 +254,24 @@ function dlChip(c, t){ const o=dlOf(c,t);
   if(o.v) return `<span class="ct-dl seen" title="បើកមើល ${o.v} ដង • ចុងក្រោយ ${dd(o.l)}">👁 បានមើល (មិនទាន់ទាញយក)</span>`;
   return '<span class="ct-dl wait">⏳ មិនទាន់បើក</span>'; }
 const dlState = (c,t) => { const o=dlOf(c,t); return !o.acc?'no':(o.d||o.p)?'dl':o.v?'seen':'wait'; };
-async function view(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return; const s=c.students.find(x=>x.id===t.sid); track(id,'v');
+async function view(cid, id){ const c=findC(cid), t=c&&CS(c).find(x=>x.id===id); if(!t) return;
+  if(t.t==='month'){ track(id,'v'); if(!(window.Class&&Class._certOne)) return; modal(`<div class="ct-view"><div class="ct-prevwrap"><div class="ct-prev" id="ctMv">${Class._certOne(c,t)}</div></div>
+      <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព / រក្សាទុក PDF</button></div><p class="note" style="text-align:center">💡 ក្នុងផ្ទាំងបោះពុម្ព ជ្រើស «Save as PDF» ដើម្បីរក្សាទុកក្នុងទូរស័ព្ទ/កុំព្យូទ័រ</p></div>`);
+    document.getElementById('modal').classList.add('wide'); const w=document.querySelector('#modal .ct-prevwrap'), pv=document.getElementById('ctMv'); if(w&&pv) pv.style.setProperty('--pw', w.clientWidth); return; } const s=c.students.find(x=>x.id===t.sid); track(id,'v');
   modal(`<div class="ct-view"><div class="ct-img"><p class="note">⏳ កំពុងរៀបចំ…</p></div>
     <div class="row" style="justify-content:center;gap:8px;margin-top:10px"><button class="btn teal" onclick="Cert.png('${cid}','${id}')">⬇ ទាញយករូបភាព (PNG)</button><button class="btn ghost" onclick="Cert.print('${cid}','${id}')">🖨 បោះពុម្ព</button>${window.Auth&&Auth.role()!=='student'?`<button class="btn ghost" onclick="Cert.edit('${cid}','${id}')">✏️ កែ</button>`:''}</div></div>`);
   document.getElementById('modal').classList.add('wide');
   const url=await toURL(t,s,c); const box=$('.ct-img'); if(box) box.innerHTML=`<img src="${url}" alt="certificate">`; }
-async function png(cid,id){ track(id,'d'); const c=findC(cid), t=CS(c).find(x=>x.id===id), s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
+async function png(cid,id){ track(id,'d'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(t&&t.t==='month') return Class._certPrintOne(cid,id); const s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
   const a=document.createElement('a'); a.href=url; a.download=`ប័ណ្ណសរសើរ_${(s&&(s.latin||s.name)||'student').replace(/\s+/g,'_')}_${t.t}.png`; document.body.appendChild(a); a.click(); a.remove(); }
-async function print(cid,id){ track(id,'p'); const c=findC(cid), t=CS(c).find(x=>x.id===id), s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
+async function print(cid,id){ track(id,'p'); const c=findC(cid), t=CS(c).find(x=>x.id===id); if(t&&t.t==='month') return Class._certPrintOne(cid,id); const s=c.students.find(x=>x.id===t.sid), url=await toURL(t,s,c);
   $('#printArea').innerHTML=`<style>@page{size:A4 landscape;margin:0}</style><img src="${url}" style="width:100%;display:block">`; setTimeout(()=>window.print(),300); }
 const findC = id => window.Class&&Class.data ? Class.data().classes.find(x=>x.id===id) : (J(CK)||{classes:[]}).classes.find(x=>x.id===id);
 
 /* ---------- 👩‍🏫 teacher tab ---------- */
 let TT={y:'w', t:'busy', key:null, yr:null};
 function row(c, x, btns){ const s=c.students.find(v=>v.id===x.sid)||{name:'?'}, L=lines(x), T=TYPES[x.t];
-  return `<div class="ct-row ct-${x.t}"><span class="ct-ic">${x.t==='exam'?`<b>${x.g}</b>`:x.t==='custom'?esc(L.big):MED[x.rk]||T[0]}</span>${Class._avatar?Class._avatar(s,38):''}<div class="ct-tx"><b>${esc(s.name)}</b><small>${T[0]} ${esc(L.title)}</small><em>${esc(L.val)}</em></div><div class="ct-bt">${btns}</div></div>`; }
+  return `<div class="ct-row ct-${x.t}"><span class="ct-ic">${x.t==='exam'||(x.t==='month'&&x.mode!=='rank')?`<b>${x.g}</b>`:x.t==='custom'||x.t==='month'?esc(L.big):MED[x.rk]||T[0]}</span>${Class._avatar?Class._avatar(s,38):''}<div class="ct-tx"><b>${esc(s.name)}</b><small>${T[0]} ${esc(L.title)}</small><em>${esc(L.val)}</em></div><div class="ct-bt">${btns}</div></div>`; }
 function tab(el, c){ const sug=suggest(c), ok=CS(c).filter(x=>x.st==='ok'), sent=CS(c).filter(x=>x.st==='sent'), P=periods();
   const yrs=[...new Set(sent.map(x=>new Date(x.sent||x.ts).getFullYear()))].sort((a,b)=>b-a); const yr=TT.yr||yrs[0]||new Date().getFullYear();
   const keyDef={w:P.cw, m:P.cm, y:P.cy}[TT.y]; const key=TT.key&&TT.key[0]===TT.y?TT.key.slice(1):keyDef;
@@ -316,8 +320,8 @@ function mine(){ const u=me(), c=myC(); return c?CS(c).filter(x=>x.st==='sent'&&
 function count(){ try{ return mine().length; }catch(e){ return 0; } }
 function page(el){ const c=myC(), L=mine().sort((a,b)=>(b.sent||0)-(a.sent||0)), yrs=[...new Set(L.map(x=>new Date(x.sent||x.ts).getFullYear()))];
   el.innerHTML=`<div class="stu-page"><div class="ct-hero"><span>🏅</span><div><h2>ប័ណ្ណសរសើររបស់ខ្ញុំ</h2><p>${L.length?`ទទួលបាន ${L.length} ប័ណ្ណ — ពូកែណាស់! 👏`:'ខិតខំរៀន ប្រឡងឱ្យជាប់ល្អ ដើម្បីទទួលប័ណ្ណសរសើរពីគ្រូ'}</p></div></div>
-    ${L.length?yrs.map(y=>`<h3 class="sec">📅 ឆ្នាំ ${y}</h3><div class="ct-grid">${L.filter(x=>new Date(x.sent||x.ts).getFullYear()===y).map(x=>{ const l=lines(x); return `<button class="ct-card ct-${x.t}" onclick="Cert.view('${c.id}','${x.id}')"><span>${x.t==='exam'?`<b>${x.g}</b>`:x.t==='custom'?esc(l.big):MED[x.rk]}</span><div><b>${esc(x.t==='custom'?l.title:TYPES[x.t][1])}</b><small>${esc(x.t==='exam'?'Unit '+x.n+' • '+l.val:x.t==='custom'?(x.nt?x.nt+' • ':'')+MK2(cDate(x)):perLabel(x.p)+' • '+l.val)}</small></div><i>›</i></button>`; }).join('')}</div>`).join('')
-      :`<div class="stu-empty"><div style="font-size:64px">🎖️</div><p>មិនទាន់មានប័ណ្ណសរសើរនៅឡើយ</p><ul class="ct-how"><li>💪 រៀនបានច្រើនម៉ោងជាងគេ ប្រចាំសប្តាហ៍ ខែ ឬឆ្នាំ</li><li>💰 រកលុយពីការរៀនបានច្រើនជាងគេ</li><li>📝 ប្រឡងបញ្ចប់មេរៀនជាប់និទ្ទេស A–E</li><li>🎁 ប័ណ្ណពិសេសពីគ្រូ — សិស្សគំរូ សកម្ម ជួយមិត្ត ចូលរួមកម្មវិធី…</li></ul></div>`}</div>`; }
+    ${L.length?yrs.map(y=>`<h3 class="sec">📅 ឆ្នាំ ${y}</h3><div class="ct-grid">${L.filter(x=>new Date(x.sent||x.ts).getFullYear()===y).map(x=>{ const l=lines(x); return `<button class="ct-card ct-${x.t}" onclick="Cert.view('${c.id}','${x.id}')"><span>${x.t==='exam'||(x.t==='month'&&x.mode!=='rank')?`<b>${x.g}</b>`:x.t==='custom'||x.t==='month'?esc(l.big):MED[x.rk]}</span><div><b>${esc(x.t==='custom'?l.title:TYPES[x.t][1])}</b><small>${esc(x.t==='exam'?'Unit '+x.n+' • '+l.val:x.t==='month'?l.title+' • '+l.val:x.t==='custom'?(x.nt?x.nt+' • ':'')+MK2(cDate(x)):perLabel(x.p)+' • '+l.val)}</small></div><i>›</i></button>`; }).join('')}</div>`).join('')
+      :`<div class="stu-empty"><div style="font-size:64px">🎖️</div><p>មិនទាន់មានប័ណ្ណសរសើរនៅឡើយ</p><ul class="ct-how"><li>💪 រៀនបានច្រើនម៉ោងជាងគេ ប្រចាំសប្តាហ៍ ខែ ឬឆ្នាំ</li><li>💰 រកលុយពីការរៀនបានច្រើនជាងគេ</li><li>📝 ប្រឡងបញ្ចប់មេរៀនជាប់និទ្ទេស A–E</li><li>🏆 ចំណាត់ថ្នាក់ ឬនិទ្ទេសល្អប្រចាំខែ</li><li>🎁 ប័ណ្ណពិសេសពីគ្រូ — សិស្សគំរូ សកម្ម ជួយមិត្ត ចូលរួមកម្មវិធី…</li></ul></div>`}</div>`; }
 
 function cfgOpen(){ const c=TAB.c, K=cfg(c);
   const row=(t,y)=>{ const k=K[t][y], u=t==='busy'?'ម៉ោង':'៛', mv=t==='busy'?Math.round((+k.min||0)/360)/10:(+k.min||0);

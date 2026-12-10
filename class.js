@@ -482,17 +482,38 @@ function khDate(d){ d=d||new Date(); return `ថ្ងៃទី${toKhNum(d.getDa
 function enDate(d){ d=d||new Date(); return `${d.getDate()} ${MONTHS_EN[d.getMonth()]} ${d.getFullYear()}`; }
 const ORD = n => n%100>=11&&n%100<=13 ? n+'th' : n+(['th','st','nd','rd'][n%10]||'th');
 const GRADE_EN = {A:'Excellent',B:'Very Good',C:'Good',D:'Fairly Good',E:'Average',F:'Weak'};
-function certHtml(c, m, r){
-  const cf=certCfg(c), g=grade(r.p), st=cf.style, [y,mm]=m.split('-'), L=cf.lang, KM=L!=='en', EN=L!=='km';
+/* 🎨 ម៉ូតដូចគ្នាទាំងអស់ ឬ តាមនិទ្ទេស (cf.styleBy='grade', cf.gStyle={A:'m03',…}) */
+function styleFor(cf, r){ if(cf.styleBy==='grade'&&cf.gStyle){ const g=grade(r.p)[1]; if(cf.gStyle[g]) return cf.gStyle[g]; } return cf.style; }
+let ctG='A';
+function certStyle(id){ const c=cls(), cf=certCfg(c); if(cf.styleBy==='grade'){ cf.gStyle=Object.assign({},cf.gStyle,{[ctG]:id}); saveC(); certs(); } else certSet('style',id); }
+/* 📤 ផ្ញើប័ណ្ណប្រចាំខែឱ្យសិស្សមើល → c.certs (t:'month') ដូចប័ណ្ណផ្សេងៗ (មើល • បោះពុម្ព • តាមដាន • ដកហូត ក្នុង 🏅 ប័ណ្ណសរសើរ) */
+function mSent(c,m){ return (c.certs||[]).filter(x=>x.t==='month'&&x.m===m&&x.st==='sent'); }
+function certSend(){ const c=cls(), cf=certCfg(c), m=C.month, list=certPick(c,m); if(!list.length) return;
+  const old=mSent(c,m), again=list.filter(r=>old.some(x=>x.sid===r.s.id)).length;
+  if(!confirm(`📤 ផ្ញើប័ណ្ណសរសើរ${monthName(m)} ទៅសិស្ស ${list.length} នាក់?${again?`\n(${again} នាក់ធ្លាប់ផ្ញើរួច — នឹងធ្វើបច្ចុប្បន្នភាព)`:''}\nសិស្សនឹងឃើញក្នុង «🏅 ប័ណ្ណសរសើររបស់ខ្ញុំ»។`)) return;
+  const me=(window.Auth&&Auth.user&&Auth.user())||{}, users=(window.Auth&&Auth.data().users)||[], now=Date.now(); c.certs=c.certs||[];
+  list.forEach(r=>{ const k='month:'+m+':'+r.s.id, g=grade(r.p)[1]; let x=c.certs.find(v=>v.k===k);
+    const d={k, t:'month', m, sid:r.s.id, rk:r.rank, g, p:Math.round(r.p*10)/10, tot:r.t, mode:cf.mode, sty:styleFor(cf,r), st:'sent', sent:now, by:me.id||'local', tn:me.name||''};
+    if(x) Object.assign(x,d); else c.certs.push(x={id:'ct'+now.toString(36)+Math.random().toString(36).slice(2,6), ts:now, ...d});
+    const u=users.find(v=>v.role==='student'&&v.classId===c.id&&v.studentId===r.s.id);
+    if(u&&window.Notify&&Notify.post) Notify.post(c.id,{to:u.id, kind:'ann', t:'🏅 អបអរ! អ្នកទទួលបានប័ណ្ណសរសើរ'+monthName(m), x:(cf.mode==='rank'?'ចំណាត់ថ្នាក់លេខ '+r.rank:'និទ្ទេស '+g)+' — ចូល «🏅 ប័ណ្ណសរសើរ» ដើម្បីមើល និងបោះពុម្ព'}); });
+  saveC(); certs(); toast(`📤 បានផ្ញើប័ណ្ណ ${list.length} សន្លឹក ឱ្យសិស្សមើល 🎉`); }
+function certPrintOne(cid, id){ const c=C.classes.find(x=>x.id===cid)||(window.Cert&&null), t=c&&(c.certs||[]).find(x=>x.id===id); if(!t) return; const s=c.students.find(v=>v.id===t.sid); if(!s) return;
+  $('#printArea').innerHTML=`<div class="ct-print">${certHtml(c,t.m,{s,rank:t.rk,p:t.p,t:t.tot},{st:t.sty,mode:t.mode})}</div>`;
+  const st=document.createElement('style'); st.textContent='@page{size:A4 landscape;margin:0}'; document.head.appendChild(st); document.body.classList.add('printing-cert');
+  const done=()=>{ st.remove(); document.body.classList.remove('printing-cert'); window.removeEventListener('afterprint',done); }; window.addEventListener('afterprint',done); setTimeout(()=>{ window.print(); setTimeout(done,1500); },200); }
+function certOne(c, t){ const s=c&&c.students.find(v=>v.id===t.sid); return s?certHtml(c,t.m,{s,rank:t.rk,p:t.p,t:t.tot},{st:t.sty,mode:t.mode}):''; }
+function certHtml(c, m, r, o){
+  o=o||{}; const cf=certCfg(c), g=grade(r.p), mode=o.mode||cf.mode, st=o.st||styleFor(cf,r), [y,mm]=m.split('-'), L=cf.lang, KM=L!=='en', EN=L!=='km';
   const medal = r.rank===1?'🥇':r.rank===2?'🥈':r.rank===3?'🥉':'🏅';
-  const reasonKm = cf.mode==='rank'
+  const reasonKm = mode==='rank'
     ? `ដែលទទួលបាន <b>ចំណាត់ថ្នាក់លេខ ${toKhNum(r.rank)}</b> ប្រចាំខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)} • ថ្នាក់ ${esc(c.name)}`
     : `ដែលទទួលបាន <b>និទ្ទេស ${g[1]} (${g[2]})</b> ប្រចាំខែ${MONTHS_KM[+mm-1]} ឆ្នាំ${toKhNum(y)} • ថ្នាក់ ${esc(c.name)}`;
-  const reasonEn = cf.mode==='rank'
+  const reasonEn = mode==='rank'
     ? `for achieving <b>${ORD(r.rank)} place</b> in ${MONTHS_EN[+mm-1]} ${y} • Class ${esc(c.name)}`
     : `for achieving <b>Grade ${g[1]} (${GRADE_EN[g[1]]})</b> in ${MONTHS_EN[+mm-1]} ${y} • Class ${esc(c.name)}`;
   const corner = `<svg viewBox="0 0 100 100"><path d="M4 4 H60 M4 4 V60" /><path d="M14 14 H44 M14 14 V44"/><circle cx="14" cy="14" r="5"/><path d="M24 4 C40 20 20 40 4 24"/></svg>`;
-  const seal = `<div class="ct-seal"><svg viewBox="0 0 120 120">${Array.from({length:24},(_,i)=>`<path d="M60 60 L${60+58*Math.cos(i*Math.PI/12)} ${60+58*Math.sin(i*Math.PI/12)} L${60+58*Math.cos((i+.5)*Math.PI/12)} ${60+58*Math.sin((i+.5)*Math.PI/12)}Z"/>`).join('')}<circle cx="60" cy="60" r="44"/></svg><span>${cf.mode==='rank'?(KM?toKhNum(r.rank):r.rank):g[1]}</span><i></i><i></i></div>`;
+  const seal = `<div class="ct-seal"><svg viewBox="0 0 120 120">${Array.from({length:24},(_,i)=>`<path d="M60 60 L${60+58*Math.cos(i*Math.PI/12)} ${60+58*Math.sin(i*Math.PI/12)} L${60+58*Math.cos((i+.5)*Math.PI/12)} ${60+58*Math.sin((i+.5)*Math.PI/12)}Z"/>`).join('')}<circle cx="60" cy="60" r="44"/></svg><span>${mode==='rank'?(KM?toKhNum(r.rank):r.rank):g[1]}</span><i></i><i></i></div>`;
   const confetti = st==='kids' ? Array.from({length:26},(_,i)=>`<b class="cf" style="left:${(i*37)%100}%;top:${(i*53)%100}%;transform:rotate(${i*41}deg);background:${['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7'][i%5]}"></b>`).join('') : '';
   const school = KM&&EN ? [cf.school, cf.schoolEn].filter(Boolean).map(esc).join('<br><small>')+(cf.school&&cf.schoolEn?'</small>':'') : esc(KM?cf.school:(cf.schoolEn||cf.school));
   const sign = (who) => {
@@ -558,7 +579,9 @@ function certs(){
         <label class="lbl">🌐 ភាសាលើប័ណ្ណ</label>
         <div class="ct-seg">${[['both','ខ្មែរ + English'],['km','ខ្មែរ'],['en','English']].map(x=>`<button class="${cf.lang===x[0]?'on':''}" onclick="Class.certSet('lang','${x[0]}')">${x[1]}</button>`).join('')}</div>
         <label class="lbl">🎨 គំរូរចនា (${CSTYLES.length})</label>
-        ${[['modern2','💎 ម៉ូតទំនើប (២០)'],['khmer','🪷 ស៊ុមក្បាច់ខ្មែរ'],['modern','✨ ទំនើប'],['classic','👑 បុរាណ']].map(gr=>`<div class="ct-gtitle">${gr[1]}</div><div class="ct-gal">${CSTYLES.filter(x=>x[2]===gr[0]).map(x=>`<button class="ct-th ${cf.style===x[0]?'on':''}" onclick="Class.certSet('style','${x[0]}')" title="${x[1]}"><div class="ct-thin" data-st="${x[0]}"></div><span>${x[1]}</span></button>`).join('')}</div>`).join('')}
+        <div class="ct-seg">${[['all','🎨 ម៉ូតដូចគ្នាទាំងអស់'],['grade','🅰️ ម៉ូតតាមនិទ្ទេស']].map(x=>`<button class="${(cf.styleBy||'all')===x[0]?'on':''}" onclick="Class.certSet('styleBy','${x[0]}')">${x[1]}</button>`).join('')}</div>
+        ${cf.styleBy==='grade'?`<p class="note" style="margin:6px 0 4px">ជ្រើសនិទ្ទេស ហើយចុចម៉ូតខាងក្រោម • និទ្ទេសដែលមិនកំណត់ ប្រើម៉ូតលំនាំដើម</p><div class="ct-gsty">${GRADES.map(g=>{ const sid=(cf.gStyle||{})[g[1]], nm=(CSTYLES.find(x=>x[0]===(sid||cf.style))||[,''])[1]; return `<button class="${ctG===g[1]?'on':''}" style="--g:${g[3]}" onclick="Class._ctG('${g[1]}')"><b>${g[1]}</b><small>${sid?esc(nm):'លំនាំដើម'}</small></button>`; }).join('')}</div>`:''}
+        ${[['modern2','💎 ម៉ូតទំនើប (២០)'],['khmer','🪷 ស៊ុមក្បាច់ខ្មែរ'],['modern','✨ ទំនើប'],['classic','👑 បុរាណ']].map(gr=>`<div class="ct-gtitle">${gr[1]}</div><div class="ct-gal">${CSTYLES.filter(x=>x[2]===gr[0]).map(x=>`<button class="ct-th ${(cf.styleBy==='grade'?((cf.gStyle||{})[ctG]||cf.style):cf.style)===x[0]?'on':''}" onclick="Class._certStyle('${x[0]}')" title="${x[1]}"><div class="ct-thin" data-st="${x[0]}"></div><span>${x[1]}</span></button>`).join('')}</div>`).join('')}
         <label class="lbl">🏫 ឈ្មោះសាលា</label>
         ${KM?`<input class="cl-in w100" value="${esc(cf.school)}" placeholder="ឧ. សាលាបឋមសិក្សា ..." onchange="Class.certSet('school',this.value,1)">`:''}
         ${EN?`<input class="cl-in w100" value="${esc(cf.schoolEn)}" placeholder="School name in English" onchange="Class.certSet('schoolEn',this.value,1)">`:''}
@@ -574,7 +597,7 @@ function certs(){
       <div class="ct-side"><div class="ct-list" id="ctList"></div><div><div class="ct-prevwrap"><div class="ct-prev" id="ctPrev"></div></div>
         <p class="note" style="margin-top:8px">🖐 <b>អូសហត្ថលេខាលើប័ណ្ណខាងលើ</b> ដើម្បីផ្លាស់ទីតាំង • កង់កណ្តុរលើហត្ថលេខា = ពង្រីក/បង្រួម • អនុវត្តលើប័ណ្ណទាំងអស់<br>💡 ហត្ថលេខា៖ ស្កេន ឬថតរូបហត្ថលេខាលើក្រដាសស ហើយជ្រើស «🖼 រូប» — ផ្ទៃសនឹងត្រូវលុបចេញដោយស្វ័យប្រវត្តិ។ ឬចុច «✍️ គូរ» ដើម្បីចុះហត្ថលេខាដោយកណ្តុរ/ប៊ិចអេក្រង់។</p></div></div>
     </div>
-    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button><button class="btn sun" id="ctPrint" onclick="Class.certPrint()">🖨 បោះពុម្ព / PDF</button></div>`);
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បិទ</button><span class="note" id="ctSentN" style="margin-right:auto"></span><button class="btn teal" id="ctSend" onclick="Class._certSend()">📤 ផ្ញើឱ្យសិស្សមើល</button><button class="btn sun" id="ctPrint" onclick="Class.certPrint()">🖨 បោះពុម្ព / PDF</button></div>`);
   $('#modal').classList.add('wide','xwide');
   certRefresh();
 }
@@ -586,8 +609,9 @@ function certRefresh(){
   $('#ctPrev').innerHTML = list.length ? certHtml(c,C.month,list[ctSel]) : '';
   const w=$('.ct-prevwrap'); if(w) $('#ctPrev').style.setProperty('--pw', w.clientWidth);
   $('#ctPrint').disabled=!list.length; $('#ctPrint').textContent=`🖨 បោះពុម្ព ${list.length} សន្លឹក / PDF`;
+  { const sb=$('#ctSend'), sn=mSent(c,C.month); if(sb){ sb.disabled=!list.length; sb.textContent=`📤 ផ្ញើឱ្យសិស្សមើល (${list.length})`; } const n=$('#ctSentN'); if(n) n.innerHTML=sn.length?`✅ បានផ្ញើ${monthName(C.month)} ${sn.length} សន្លឹក • មើល/ដកហូតក្នុង 🏅 ប័ណ្ណសរសើរ`:''; }
   const sample = list[ctSel] || results(c,C.month).find(r=>r.t!=null);
-  document.querySelectorAll('.ct-thin').forEach(el=>{ if(el.dataset.done===String(certCfg(c).lang)) return; el.dataset.done=certCfg(c).lang; const cf=certCfg(c), keep=cf.style; cf.style=el.dataset.st; el.innerHTML=sample?certHtml(c,C.month,sample):''; cf.style=keep; });
+  document.querySelectorAll('.ct-thin').forEach(el=>{ if(el.dataset.done===String(certCfg(c).lang)) return; el.dataset.done=certCfg(c).lang; el.innerHTML=sample?certHtml(c,C.month,sample,{st:el.dataset.st}):''; });
   sigDragBind();
 }
 function sigDragBind(){
@@ -993,7 +1017,7 @@ function share(k){ const c=cls(); if(!c) return; c.share=c.share||{}; c.share[k]
 function shareBtn(c,k){ const on=c.share&&c.share[k]; return `<button class="btn sm ${on?'teal':'ghost'}" onclick="Class._share('${k}');Class.render('${k==='res'?'results':'year'}')" title="${k==='res'?'បើក = សិស្សឃើញលទ្ធផល និងចំណាត់ថ្នាក់ប្រចាំខែ (ក្នុង 🏆 ចំណាត់ថ្នាក់ និងកាតពិន្ទុរបស់ខ្លួន) • បិទ = មើលមិនឃើញ':'សិស្សមើលឃើញក្នុង 🏆 ចំណាត់ថ្នាក់'}">${on?'👁 សិស្សកំពុងមើលបាន':'🙈 សិស្សមើលមិនឃើញ'}</button>`; }
 window.Class = { _cols:colsOf, _colSum:colSum, _cdef:()=>JSON.parse(JSON.stringify(cls().cols)), _cof:k=>JSON.parse(JSON.stringify(cls().colsM[k])), _readd:readd, _restoreOrphan:restoreOrphanForm, _restoreGo:restoreGo, _reload:reloadC, _ncGo:ncGo, wallet, reward, _rwSet:v=>{ RW.sel=new Set(v==='all'?cls().students.map(s=>s.id):v); rwDraw(); }, _rwTog:id=>{ RW.sel.has(id)?RW.sel.delete(id):RW.sel.add(id); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwA:v=>{ RW.a=Math.max(0,Math.round(+v||0)); RW.w=(document.getElementById('rwW')||{}).value||RW.w; rwDraw(); }, _rwGo:rwGo, _rwUndo:rwUndo, _gn:gn, gEdit, gManual, gSel, gTo, gName, gEmo, gAdd, gDel, TABS, TGROUPS, _setCur:id=>{ if(vis().some(x=>x.id===id)){ C.cur=id; saveC(); if(document.getElementById('clTab')) render(); } }, _save:saveC, att, attFine, attNote, attAll, attClear, attDay, attTell, attPrint, attMon:m=>{ AT.m=m; tAttend(cls()); }, fines, FINE_A, gate, gateAuto, copyFrom, _cpSrc:v=>{ CP.src=v; copyFrom(); }, _cpMode:m=>{ CP.mode=m; copyFrom(); }, _cpGo:cpGo, _share:share, _cur:()=>cls(), _avatar:avatar, _months:monthsWithData, _results:results, _maxTotal:maxTotal, _grade:grade, _yearRows:yearRows, unl, unlTo, setBook, books, _bkIn:bkIn, _bkPrim:bkPrim, _bkOpen:bkOpen, photoBulk, _pbFiles, _pbBackup, _pbApply, render, pick:id=>{ C.cur=id; saveC(); render(); }, addClass, renameClass, backup, restore,
   editStudent, pickPhoto, noPhoto:()=>{ editPhoto=null; $('#clPrev').innerHTML=avatar({name:$('#clN').value},140); }, cam, camStop, saveStudent, photo, delStudent, bulk, impMode, impFile, impPreview, impApply, infoTable, infoSave, template, age:ageOf, sortStudents,
-  _sigMine:sigMine, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
+  _sigMine:sigMine, _certStyle:certStyle, _ctG:g=>{ ctG=g; certs(); }, _certSend:certSend, _certOne:certOne, _certPrintOne:certPrintOne, setMonth:m=>{ if(m){ C.month=m; saveC(); render(); } }, cols, colAdd, colSave, csv, printMonth, csvYear, printYear, certs, certSet, certGrade, certPrint, sigFile, sigDraw, sigScale, sigReset, certShow:i=>{ ctSel=i; certRefresh(); },
   gset:(k,v)=>{ G[k]=v; tGroups(cls()); }, gabs:id=>{ G.absent.has(id)?G.absent.delete(id):G.absent.add(id); tGroups(cls()); }, makeGroups, groupsToScore, groupsFull, printGroups,
   tSet, tMode, tReset, tGo, tFull, tFullClose, studentsForPicker, avatar, data:()=>C };
 })();
