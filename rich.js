@@ -54,7 +54,8 @@ function tab(u){ const el=$('#tab'); if(!el) return; Voice.stop(); G=null;
           <li>❤️ សំណួរនីមួយៗ សាកបាន <b>៣ ដង</b> • ខុសទាំង ៣ ដង = ចប់ហ្គេម (លុយដែលបានរួច មិនបាត់ទេ)</li>
           <li>💰 ជាន់ថ្មីដែលឡើងដល់លើកដំបូង ទទួលលុយភ្លាម • សរុប ${riel(CUM[9])} ក្នុងមួយ Unit</li>
           <li>🔁 ឈ្នះ ១០ ជាន់ម្តងទៀតនៅថ្ងៃក្រោយ ទទួល <b>+1,000៛</b>/ថ្ងៃ</li>
-          <li>🛟 ជំនួយ៖ 🔊 ស្តាប់គំរូ (២ ដង) • 🔄 ប្តូរសំណួរ (១ ដង)</li></ul>
+          <li>🛟 ជំនួយ៖ 🔊 ស្តាប់គំរូ (២ ដង) • 🔄 ប្តូរសំណួរ (១ ដង)</li>
+          <li>⏭ អាចចុច <b>រំលង</b> សំណួរណាក៏បាន — ប៉ុន្តែជាន់ដែលរំលង និងជាន់បន្ទាប់ៗក្នុងលើកនោះ <b>មិនបានលុយ</b>ទេ</li></ul>
         ${Voice.ok()?`<div class="row" style="gap:8px"><button class="btn sun xl" onclick="Rich.start(${u.n})">▶ ចាប់ផ្តើមលេង</button><button class="btn ghost" onclick="Rich.mic()">🎤 សាកមេក្រូ</button></div>`
           :`<div class="vc-msg warn">⚠️ ឧបករណ៍/កម្មវិធីរុករកនេះមិនស្គាល់សំឡេងទេ — សូមបើកក្នុង <b>Google Chrome</b> (Android/កុំព្យូទ័រ) ឬ <b>Safari</b> (iPhone) ហើយភ្ជាប់អ៊ីនធឺណិត ដើម្បីលេង</div>`}
       </div></div></div>`;
@@ -72,7 +73,7 @@ function draw(note){
     <div class="rich-top"><button class="btn ghost sm" onclick="Rich.quit()">✕</button><div class="rich-step">${t.ic} ជាន់ទី <b>${k+1}</b>/10</div><div class="rich-prize">💰 ${riel(CUM[k])}</div></div>
     <div class="rich-dots">${CUM.map((_,i)=>`<i class="${i<k?'ok':i===k?'cur':''}"></i>`).join('')}</div>
     <div class="rich-q"><div class="rich-mode">${MODE_KM[q.kind]}</div>
-      ${Voice.card(id, {...q, noSkip:true}, res)}
+      ${Voice.card(id, q, res)}
       <div class="rich-tries" id="rcLife">${'❤️'.repeat(3)}</div>
       <div class="rich-help">
         ${q.mode!=='repeat'?`<button class="btn ghost sm" ${G.life.hear?'':'disabled'} onclick="Rich.hear()">🔊 ស្តាប់គំរូ (${G.life.hear})</button>`:''}
@@ -80,7 +81,14 @@ function draw(note){
       ${note?`<div class="vc-msg">${note}</div>`:''}</div></div>`;
 }
 function res(r){ if(!G) return; const left=3-r.tries;
+  if(r.skip){ const k=G.k; G.skipped=true; Voice.stop();
+    if(k===9) return setTimeout(()=>endSkip(),600);
+    const box=document.querySelector('.rich-q'); if(box) box.insertAdjacentHTML('beforeend',`<div class="rich-ok skip"><b>⏭ បានរំលងជាន់ទី ${k+1}</b> <span>គ្មានលុយ</span><button class="btn sun" onclick="Rich.next()">▶ ជាន់ទី ${k+2}</button></div>`);
+    return; }
   if(r.pass){ const k=G.k, n=G.n, rr=R(n); let got=0;
+    if(G.skipped){ if(k===9) return setTimeout(()=>endSkip(),900);
+      const box=document.querySelector('.rich-q'); if(box) box.insertAdjacentHTML('beforeend',`<div class="rich-ok"><b>✅ ត្រឹមត្រូវ!</b> <span>គ្មានលុយ (បានរំលងមុននេះ)</span><button class="btn sun" onclick="Rich.next()">▶ ជាន់ទី ${k+2}</button></div>`);
+      if(typeof beep==='function') beep(true); return; }
     if(k+1>(rr.best||0)){ rr.best=k+1; save(); if(isStu()&&window.earn) got=earn(`rich:${n}:${k+1}`, CUM[k]-(k?CUM[k-1]:0), `${T().ic} ${T().who} Unit ${n} • ជាន់ ${k+1}`); }
     if(k===9) return setTimeout(()=>win(got),900);
     const box=document.querySelector('.rich-q'); if(box) box.insertAdjacentHTML('beforeend',`<div class="rich-ok"><b>✅ ត្រឹមត្រូវ!</b>${got?` <span>+${riel(got)}</span>`:''}<button class="btn sun" onclick="Rich.next()">▶ ជាន់ទី ${k+2}</button></div>`);
@@ -95,6 +103,11 @@ function over(){ if(!G) return; const n=G.n, k=G.k, t=T(); Voice.stop();
   $('#tab').innerHTML=`<div class="rich end"><div class="rich-big">😮</div><h2>ឈប់នៅជាន់ទី ${k}</h2>
     <p>ចម្លើយ៖ <b>${esc(G.q.text)}</b> <button class="vc-say" onclick="speak(${JSON.stringify(G.q.text).replace(/"/g,'&quot;')})">🔊</button></p>
     <p class="note">លុយដែលបានរួច មិនបាត់ទេ 💰 • ហាត់និយាយបន្ថែម ហើយលេងម្តងទៀត ដើម្បីក្លាយជា${t.who}!</p>
+    <div class="row" style="justify-content:center"><button class="btn sun" onclick="Rich.start(${n})">↺ លេងម្តងទៀត</button><button class="btn ghost" onclick="Rich.tab(U(${n}))">🏠 ទំព័រហ្គេម</button></div></div>`; G=null; }
+/* reached floor 10 but skipped at least one floor → no win, no money, no bonus */
+function endSkip(){ if(!G) return; const n=G.n, t=T(); Voice.stop();
+  $('#tab').innerHTML=`<div class="rich end"><div class="rich-big">⏭</div><h2>បានដល់ជាន់ទី ១០ ដោយមានរំលង</h2>
+    <p class="note">ជាន់ដែលរំលង និងជាន់បន្ទាប់ពីរំលង មិនបានលុយទេ 💰 • និយាយត្រឹមត្រូវទាំង ១០ ជាន់ដោយមិនរំលង ដើម្បីក្លាយជា${t.who}!</p>
     <div class="row" style="justify-content:center"><button class="btn sun" onclick="Rich.start(${n})">↺ លេងម្តងទៀត</button><button class="btn ghost" onclick="Rich.tab(U(${n}))">🏠 ទំព័រហ្គេម</button></div></div>`; G=null; }
 function win(got){ const n=G.n, t=T(), rr=R(n); rr.wins=(rr.wins||0)+1; save(); let bonus=0;
   if(G.wasWin && isStu() && window.earn) bonus=earn(`richday:${n}:${typeof dayKey==='function'?dayKey():new Date().toISOString().slice(0,10)}`, 1000, `${t.ic} ឈ្នះ ${t.who} Unit ${n} ម្តងទៀត`);

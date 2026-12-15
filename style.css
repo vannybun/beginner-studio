@@ -1721,6 +1721,7 @@ body.role-student .tools .nt-bell{display:flex!important;align-items:center;just
 .rich-help{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .rich-ok{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:16px;background:#14532d}
 .rich-ok b{font-size:18px}.rich-ok span{color:#fde68a;font-weight:800;font-size:18px;font-family:system-ui,var(--kh)}
+.rich-ok.skip{background:#334155}
 .rich.end{text-align:center;padding:30px 20px}
 .rich.end h2{color:#fde68a}.rich.end .note{color:#94a3b8}
 .rich.win{background:radial-gradient(circle at 50% 0,#f59e0b66,transparent 60%),#0f172a}

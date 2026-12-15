@@ -87,7 +87,7 @@ function itemHtml(n,si,it,i,E){
   const head=`<div class="lex-q"><span class="no ${st.ok?'ok':''}">${st.ok?'✓':i+1}</span><div>${it.q}${it.say?` <button class="lex-say" onclick="${say(it.say)}">🔊</button>`:''}${it.hint&&!st.ok?`<small class="km lex-hint">${esc(it.hint)}</small>`:''}</div></div>`;
   if(it.t==='speak'){
     return `<div class="lex-i lex-sp ${st.ok?'done':''}" data-i="${i}"><div class="lex-q"><span class="no ${st.ok?'ok':''}">${st.ok?'✓':i+1}</span><div><b>🎤 លំហាត់និយាយ</b></div></div>
-      ${st.ok?`<div class="lex-fb">✅ ${esc(it.text)} <button class="lex-say" onclick="${say(it.text)}">🔊</button>${st.pct!=null?` • ${st.pct}%`:''}</div>`:Voice.card(`lx${k}-${i}`, it, r=>spoke(k,i,r))}</div>`;
+      ${st.ok?`<div class="lex-fb">${st.skip?'⏭':'✅'} ${esc(it.text)} <button class="lex-say" onclick="${say(it.text)}">🔊</button>${st.pct!=null?` • ${st.pct}%`:''}</div>`:Voice.card(`lx${k}-${i}`, it, r=>spoke(k,i,r))}</div>`;
   }
   if(it.t==='mc'){
     return `<div class="lex-i ${st.ok?'done':''}" data-i="${i}">${head}<div class="lex-o ${it.km?'km':''} ${it.cls||''}">${it.opts.map((o,j)=>`<button class="${st.ok&&o===it.a?'right':''}" ${st.ok?'disabled':''} onclick="LEX.mc('${k}',${i},${j},this)">${esc(o)}</button>`).join('')}</div>
@@ -102,10 +102,10 @@ function itemHtml(n,si,it,i,E){
 }
 function rerender(k){ const [n,si]=k.split('-').map(Number), el=document.getElementById('lex-'+k); if(el) el.outerHTML=block(n,si); refreshFoot(n,si); lxSave(); }
 function refreshFoot(n,si){ const b=document.querySelector(`[data-lexfoot="${n}-${si}"]`); if(b){ const ok=!has(n,si)||passed(n,si)||(CUR[key(n,si)]&&CUR[key(n,si)].st.every(x=>x.ok)); b.disabled=!ok; b.classList.toggle('lockd',!ok); } }
-function mark(k,i,ok){
-  const E=CUR[k], st=E.st[i]; st.tries++; lxSave(); const isFirst=st.first===null; if(st.first===null) st.first=ok; if(ok) st.ok=true;
-  if(typeof beep==='function') beep(ok);
-  if(window.LVL) LVL.hit(ok, isFirst);
+function mark(k,i,ok,skip){
+  const E=CUR[k], st=E.st[i]; st.tries++; lxSave(); const isFirst=st.first===null; if(st.first===null) st.first=skip?false:ok; if(ok) st.ok=true;
+  if(!skip && typeof beep==='function') beep(ok);
+  if(window.LVL) LVL.hit(skip?false:ok, skip?false:isFirst);
   if(E.st.every(x=>x.ok)){ const [n,si]=k.split('-').map(Number); const f=E.st.filter(x=>x.first).length, r=rec(n,si)||{}; if(window.earnUp) earnUp(`ex:${n}:${si}`, 200+100*Math.max(f,r.best||0), `លំហាត់ផ្នែក Unit ${n} (${Math.max(f,r.best||0)}/${E.items.length})`, r.done?200+100*(r.best||0):0);
     S.ex[n][si]={done:true, t:E.items.length, last:f, best:Math.max(r.best||0,f), n:(r.n||0)+1, ts:Date.now()}; save();
     if(typeof track==='function') track('ex', n+':'+si+':'+f+'/'+E.items.length); }
@@ -116,7 +116,7 @@ function mc(k,i,j,btn){
   else { btn.classList.add('wrong'); btn.disabled=true; const el=btn.closest('.lex-i'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
 }
 function spoke(k,i,r){ const E=CUR[k], st=E.st[i]; if(st.ok) return;
-  if(r.pass||r.skip){ st.pct=r.best; if(r.skip&&st.first===null) st.first=false; mark(k,i,true); setTimeout(()=>rerender(k), r.skip?0:1400); }
+  if(r.pass||r.skip){ st.pct=r.skip?0:r.best; if(r.skip){ st.first=false; st.skip=true; } mark(k,i,true,r.skip); setTimeout(()=>rerender(k), r.skip?0:1400); }
   else { st.tries++; if(st.first===null) st.first=false; } }
 function tile(k,i,t){ const E=CUR[k], it=E.items[i], s=(E.sel[i]=E.sel[i]||[]); if(s.includes(t) || s.length>=(it.need||it.tiles.length)) return; s.push(t); if(it.j==='' && it.tiles[t].length===1) speak(it.tiles[t].toUpperCase()); rerender(k); }
 function untile(k,i,p){ CUR[k].sel[i].splice(p,1); rerender(k); }

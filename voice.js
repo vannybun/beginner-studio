@@ -82,13 +82,13 @@ function card(id, item, cb){
     : m==='repeat' ? `<div class="vc-ins">🎧 ស្តាប់ ហើយនិយាយតាម</div><div class="vc-big">${sayBtn(item.text,'🔊 ស្តាប់')}${sayBtn(item.text,'🐢')}</div>`
     : `<div class="vc-ins">📖 អានឱ្យឮៗ</div>`;
   const textLine = `<div class="vc-text ${I.shown?'':'hide'}" data-vt>${I.shown?esc(item.text)+' '+(m==='read'&&!item.exam?sayBtn(item.text):''):'<span class="vc-dots">• • •</span>'}</div>${item.km&&m!=='say'?`<div class="vc-km km">${esc(item.km)}</div>`:''}`;
-  if(!ok()) return `<div class="vc nosr" id="vc-${id}">${prompt}${textLine.replace(' hide','').replace('<span class="vc-dots">• • •</span>',esc(item.text))}<div class="vc-msg warn">⚠️ ឧបករណ៍/កម្មវិធីរុករកនេះមិនស្គាល់សំឡេងទេ — សូមប្រើ <b>Google Chrome</b> (Android/កុំព្យូទ័រ) ឬ <b>Safari</b> (iPhone) ហើយភ្ជាប់អ៊ីនធឺណិត</div>${item.noSkip?'':`<button class="btn ghost sm" onclick="Voice._skip('${id}')">⏭ រំលង</button>`}</div>`;
+  if(!ok()) return `<div class="vc nosr" id="vc-${id}">${prompt}${textLine.replace(' hide','').replace('<span class="vc-dots">• • •</span>',esc(item.text))}<div class="vc-msg warn">⚠️ ឧបករណ៍/កម្មវិធីរុករកនេះមិនស្គាល់សំឡេងទេ — សូមប្រើ <b>Google Chrome</b> (Android/កុំព្យូទ័រ) ឬ <b>Safari</b> (iPhone) ហើយភ្ជាប់អ៊ីនធឺណិត</div>${item.noSkip?'':`<button class="vc-skip" onclick="Voice._skip('${id}')" title="រំលងលំហាត់នេះ — មិនបានពិន្ទុ ឬលុយទេ">⏭ រំលង <small>(គ្មានពិន្ទុ/លុយ)</small></button>`}</div>`;
   return `<div class="vc" id="vc-${id}">${prompt}${textLine}
     <div class="vc-mic"><button class="vc-btn" onclick="Voice.go('${id}')"><span>🎤</span></button><small data-vs>ចុច 🎤 ហើយនិយាយ</small></div>
-    <div class="vc-res" data-vr></div></div>`;
+    <div class="vc-res" data-vr></div>${item.noSkip?'':`<button class="vc-skip" onclick="Voice._skip('${id}')" title="រំលងលំហាត់នេះ — មិនបានពិន្ទុ ឬលុយទេ">⏭ រំលង <small>(គ្មានពិន្ទុ/លុយ)</small></button>`}</div>`;
 }
 async function go(id){
-  const I=IT[id], el=document.getElementById('vc-'+id); if(!I||!el) return;
+  const I=IT[id], el=document.getElementById('vc-'+id); if(!I||!el||I.skipped) return;
   if(el.classList.contains('on')){ try{ REC&&REC.stop(); }catch(e){} return; }
   const st=el.querySelector('[data-vs]'), out=el.querySelector('[data-vr]');
   if(await micState()==='denied'){ out.innerHTML=HELP; return; }
@@ -100,7 +100,7 @@ async function go(id){
     if(pass||(I.tries>=2&&!I.item.exam)) reveal(id);
     st.textContent=pass?'✅ ត្រឹមត្រូវ!':`ចុច 🎤 ដើម្បីនិយាយម្តងទៀត (លើកទី ${I.tries+1})`;
     out.innerHTML=`<div class="vc-score ${pass?'ok':'no'}"><b>${r.pct}%</b><div><div class="vc-paint">${I.shown?paint(I.item.text,r.hit):''}</div><small>អ្នកនិយាយ៖ «${esc(r.heard)}»</small></div></div>
-      ${pass?'':`<div class="vc-msg">${r.pct>=I.need-25?'👍 ជិតត្រូវហើយ! ':'💪 '}ពាក្យពណ៌ក្រហមមិនទាន់ច្បាស់ — ${I.item.exam||(I.item.mode==='say'&&!I.shown)?'សាកម្តងទៀត':'ស្តាប់គំរូ '+sayBtn(I.item.text)+' ហើយនិយាយម្តងទៀត'}${I.item.skipAfter&&I.tries>=I.item.skipAfter?` <button class="btn ghost sm" onclick="Voice._skip('${id}')">⏭ រំលង</button>`:''}</div>`}`;
+      ${pass?'':`<div class="vc-msg">${r.pct>=I.need-25?'👍 ជិតត្រូវហើយ! ':'💪 '}ពាក្យពណ៌ក្រហមមិនទាន់ច្បាស់ — ${I.item.exam||(I.item.mode==='say'&&!I.shown)?'សាកម្តងទៀត':'ស្តាប់គំរូ '+sayBtn(I.item.text)+' ហើយនិយាយម្តងទៀត'}</div>`}`;
     if(!pass&&typeof beep==='function') beep(false);
     if(pass) el.classList.add('passed');
     I.cb&&I.cb({pass, pct:r.pct, best:I.best, heard:r.heard, tries:I.tries});
@@ -113,7 +113,11 @@ async function go(id){
     else if(err!=='aborted') out.innerHTML='<div class="vc-msg warn">⚠️ មិនអាចស្តាប់បាន — សាកម្តងទៀត</div>';
   }
 }
-function skip(id){ const I=IT[id]; if(!I) return; stop(); I.cb&&I.cb({pass:false, skip:true, pct:I.best, best:I.best, tries:I.tries}); }
+/* ⏭ skip: allowed on every speaking exercise, but a skipped item earns NO points and NO money (pct/best = 0) */
+function skip(id){ const I=IT[id]; if(!I||I.skipped) return; stop(); I.skipped=true;
+  const el=document.getElementById('vc-'+id);
+  if(el){ el.classList.add('skipped'); const m=el.querySelector('.vc-mic'); if(m) m.innerHTML='<small>⏭ បានរំលង — មិនបានពិន្ទុ ឬលុយទេ</small>'; const b=el.querySelector('.vc-skip'); if(b) b.remove(); reveal(id); }
+  I.cb&&I.cb({pass:false, skip:true, pct:0, best:0, tries:I.tries}); }
 function reveal(id){ const el=document.getElementById('vc-'+id), I=IT[id]; if(!el||!I) return; I.shown=true; const t=el.querySelector('[data-vt]'); if(t&&t.classList.contains('hide')){ t.classList.remove('hide'); t.innerHTML=esc(I.item.text)+' '+sayBtn(I.item.text); } }
 
 /* ---------- speaking items from a unit (words • phrases • sentences) ---------- */
@@ -137,5 +141,6 @@ function items(n, plan){ const B=pool(n), out=[];
     for(let i=0;i<k;i++){ const x=from.shift()||B.P.shift()||B.S.shift()||B.W.shift(); if(!x) break; out.push({...x, mode: x.mode==='say'&&mode!=='say'?'read':mode}); } });
   return out; }
 
+(function(){ const st=document.createElement('style'); st.textContent=`.vc-skip{display:block;margin:10px auto 0;background:none;border:1px dashed #cbd5e1;color:#64748b;border-radius:999px;padding:5px 14px;font:inherit;font-size:13px;cursor:pointer}.vc-skip:hover{background:#f1f5f9;color:#334155}.vc-skip small{font-size:11px;opacity:.8}.vc.passed .vc-skip{display:none}.vc.skipped{opacity:.75}`; document.head.appendChild(st); })();
 window.Voice = { _peek:id=>IT[id]&&IT[id].item.text, ok, card, go, stop, items, pool, score, need, norm, reveal, _skip:skip, _fix:fix, mic:askMic };
 })();
