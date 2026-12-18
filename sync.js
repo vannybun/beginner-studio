@@ -7,7 +7,7 @@
 // =====================================================================
 (function(){
 window.IS_WEB = true; document.documentElement.classList.add('is-web'); document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('is-web')); if(document.body) document.body.classList.add('is-web');
-const VER='2026.12.18c';
+const VER='2026.12.18d';
 const FILES=['tts.js','qrcode.js','tracks.js','data.js','wordlist.js','lessons.js','slides.js','book.js','modern.js','htmlimg.js','export.js','class.js','rank.js','chat.js','notify.js','exam.js','worksheet.js','track.js','qrscan.js','drive.js','auth.js','ctx.js','voice.js','lessonex.js','sg-courses.js','course.js','levelup.js','rich.js','games.js','board.js','sig.js','cert.js','honor.js','money.js','pending.js','app.js','picker.js','online.js'];
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const CK='bs-cloud', PREFIX='beginner-studio', CHUNK=300000;
@@ -422,6 +422,7 @@ async function boot(){
   }
   setBase();
   if(cloud){ const P=pend(); P.forEach(k=>{ if(_get.call(localStorage,k)!=null){ BASE[k]=null; Q.set(k,1); } else pendSet(k,0); }); if(P.length){ setStatus('wait'); clearTimeout(timer); timer=setTimeout(flush,1200); } }
+  if(window.Owner) await Owner.init();   // 🔑 verify Admin signatures before the app starts
   loadScripts();
 }
 /* ---------- 💬 live data (presence • friends • chat) — schools/{school}/live/... realtime via onSnapshot ---------- */
