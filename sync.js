@@ -7,8 +7,8 @@
 // =====================================================================
 (function(){
 window.IS_WEB = true; document.documentElement.classList.add('is-web'); document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('is-web')); if(document.body) document.body.classList.add('is-web');
-const VER='2026.12.18a';
-const FILES=['tts.js','qrcode.js','tracks.js','data.js','wordlist.js','lessons.js','slides.js','book.js','modern.js','htmlimg.js','export.js','class.js','rank.js','chat.js','notify.js','exam.js','worksheet.js','track.js','qrscan.js','auth.js','ctx.js','voice.js','lessonex.js','sg-courses.js','course.js','levelup.js','rich.js','games.js','board.js','sig.js','cert.js','honor.js','money.js','pending.js','app.js','picker.js','online.js'];
+const VER='2026.12.18b';
+const FILES=['tts.js','qrcode.js','tracks.js','data.js','wordlist.js','lessons.js','slides.js','book.js','modern.js','htmlimg.js','export.js','class.js','rank.js','chat.js','notify.js','exam.js','worksheet.js','track.js','qrscan.js','drive.js','auth.js','ctx.js','voice.js','lessonex.js','sg-courses.js','course.js','levelup.js','rich.js','games.js','board.js','sig.js','cert.js','honor.js','money.js','pending.js','app.js','picker.js','online.js'];
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const CK='bs-cloud', PREFIX='beginner-studio', CHUNK=300000;
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -393,6 +393,7 @@ function afterApp(){
   if(r!=='student') tl.insertAdjacentHTML('afterbegin','<button onclick="Cloud.pickMedia()" title="ភ្ជាប់ Folder សៀវភៅ/សំឡេង ពីកុំព្យូទ័រនេះ">📂<span>ឯកសារ</span></button>');
   tl.insertAdjacentHTML('afterbegin','<button id="cloudChip" class="cloud-chip" onclick="Cloud.flush().catch(()=>{}).then(()=>location.reload())"></button>'); setStatus(!cloud?'off':status==='wait'?'wait':status==='err'||!db?'err':'ok');
   if(r!=='student') restoreMedia();
+  if(r==='admin' && window.Drive) setTimeout(()=>Drive.remind(),2500);
 }
 async function boot(){
   if(LINK && !(cloud && cloud.code===LINK.code)){
@@ -451,7 +452,7 @@ async function writeBoards(b){ if(!b||!Array.isArray(b.boards)) return 0; const 
   b.boards.forEach(x=>{ if(x&&x.id!=null) t.objectStore('boards').put(x); }); Object.entries(b.meta||{}).forEach(([k,v])=>t.objectStore('meta').put(v,k));
   t.oncomplete=()=>{ d.close(); res(b.boards.length); }; t.onerror=()=>{ d.close(); rej(t.error); }; }); }
 const LIVE_PFX=/^(act|pres|soc|examlive|inbox|files|chat)_(.+)$/;
-async function cloudBackup(btn){
+async function cloudBackup(btn, keep){   // keep=true → return {blob,…} (☁️ Google Drive) instead of downloading
   if(!cloud || !cloud.school) return toast('⚠️ មិនទាន់ភ្ជាប់ Cloud ទេ — ប្រើ «⬇ Backup ទាំងអស់» ខាងក្រោម');
   const old=btn?btn.textContent:''; const say=t=>{ if(btn) btn.textContent=t; };
   try{
@@ -477,6 +478,7 @@ async function cloudBackup(btn){
     say('⏳ ក្តារខៀន…'); const boards=await readBoards();
     const n=Object.keys(out).length, m=Object.keys(LIVE).length, nb=boards?boards.boards.length:0;
     const blob=new Blob([JSON.stringify({app:'beginner-studio', v:2, kind:'cloud', ts:Date.now(), school:cloud.school, data:out, live:LIVE, local:boards?{boards}:{} })],{type:'application/json'});
+    if(keep) return {blob, n, m, nb};
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`beginner-studio-CLOUD-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove();
     toast(`✅ Backup ពី Cloud រួចរាល់៖ ${n} ផ្នែកទិន្នន័យ • ${m} សារ/ឯកសារ/វត្តមាន${nb?` • ${nb} ក្តារខៀន`:''}`);
   }catch(e){ console.warn('cloudBackup',e); toast('⚠️ Backup មិនបាន៖ '+(e&&e.code||e&&e.message||e)); }
@@ -531,6 +533,6 @@ async function restoreMerge(d){
   return res;
 }
 
-window.Cloud={ backup:cloudBackup, restoreMerge, _media:list=>{ const cnt={a:0,b:0,p:0}; list.forEach(([f,dir])=>{ const k=addFile(f.name,f,dir); if(k) cnt[k]++; }); mediaDone(cnt); return cnt; }, live, checkUpdate, installBanner, install, standalone, refresh:refreshKey, roleLink, makeCode, _code, _codeKey:codeKey, code:()=>meta().code, flush:flushNow, panel, pickMedia, disconnect, setupScreen:()=>{ setupScreen(true); }, _connect, _join, _local, joinLink:()=>cloud?joinLink():null, qrSvg, on:()=>!!db, merge };
+window.Cloud={ has:()=>!!cloud, ready:()=>!cloud||status==='ok', backup:cloudBackup, restoreMerge, _media:list=>{ const cnt={a:0,b:0,p:0}; list.forEach(([f,dir])=>{ const k=addFile(f.name,f,dir); if(k) cnt[k]++; }); mediaDone(cnt); return cnt; }, live, checkUpdate, installBanner, install, standalone, refresh:refreshKey, roleLink, makeCode, _code, _codeKey:codeKey, code:()=>meta().code, flush:flushNow, panel, pickMedia, disconnect, setupScreen:()=>{ setupScreen(true); }, _connect, _join, _local, joinLink:()=>cloud?joinLink():null, qrSvg, on:()=>!!db, merge };
 boot();
 })();

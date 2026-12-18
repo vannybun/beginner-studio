@@ -119,10 +119,20 @@ function gate(){
   if(user()){ applyRole(); return true; }
   const el=document.createElement('div'); el.id='auth';
   document.body.appendChild(el); document.body.classList.add('auth-open');
-  if(!A.users.some(u=>u.role==='admin')) setupScreen(); else loginScreen();
+  if(!A.users.some(u=>u.role==='admin')){
+    // 🔒 never offer «create Admin» unless this is truly a brand-new, empty school whose data finished loading.
+    //    (Before: a phone that opened the class link while Cloud data was still loading saw this screen,
+    //     and anyone could make themselves Admin — that account then synced into the school.)
+    const cloudOn=!!(window.Cloud&&Cloud.has&&Cloud.has()), ready=!cloudOn||(Cloud.ready&&Cloud.ready());
+    if(A.users.length || !ready) waitScreen(); else setupScreen();
+  } else loginScreen();
   return false;
 }
 function shell(inner){ return `<div class="au-bg"><i></i><i></i><i></i></div><div class="au-card">${inner}</div><div class="au-foot"><div>គ្រប់គ្រងការបង្កើតដោយ៖ <b>លោក ប៊ុន វណ្ណនី</b></div><div class="au-contact">📞 ទំនាក់ទំនង Telegram៖ <a href="https://t.me/bunvanny" target="_blank" rel="noopener">0967943637</a> ឬ <a href="https://t.me/bunvanny" target="_blank" rel="noopener">@bunvanny</a></div></div>`; }
+function waitScreen(){
+  $a().innerHTML = shell(`<div class="au-logo">⏳</div><h1>កំពុងរង់ចាំទិន្នន័យថ្នាក់</h1><p class="km">ទូរស័ព្ទ/កុំព្យូទ័រនេះមិនទាន់ទាញទិន្នន័យគណនីពី Cloud បានទេ (អ៊ីនធឺណិតយឺត ឬដាច់)។ សូមពិនិត្យអ៊ីនធឺណិត ហើយចុចព្យាយាមម្តងទៀត។</p>
+    <button class="au-btn" onclick="location.reload()">🔄 ព្យាយាមម្តងទៀត</button>`);
+}
 function setupScreen(){
   $a().innerHTML = shell(`<div class="au-logo">🛡️</div><h1>ចាប់ផ្តើមប្រើប្រាស់ជាលើកដំបូង</h1><p class="km">បង្កើតគណនី <b>Admin</b> (អ្នកគ្រប់គ្រងប្រព័ន្ធ) — អាចបង្កើតគណនីគ្រូ និងសិស្សនៅពេលក្រោយ</p>
     <label>ឈ្មោះពេញ<input id="auN" value="" placeholder="ឧ. លោកគ្រូ ពៅ"></label>
@@ -133,6 +143,7 @@ function setupScreen(){
     <button class="au-btn" onclick="Auth._setup()">✅ បង្កើតគណនី Admin</button>`);
 }
 async function _setup(){
+  if(A.users.length || (window.Cloud&&Cloud.has&&Cloud.has()&&!(Cloud.ready&&Cloud.ready()))) return waitScreen();
   const n=$('#auN').value.trim()||'Admin', un=$('#auU').value.trim().toLowerCase(), p=$('#auP').value, p2=$('#auP2').value;
   if(!/^[a-z0-9._-]{3,}$/.test(un)) return err('Username ត្រូវមានយ៉ាងតិច ៣ តួ (a-z, 0-9)');
   if(p.length<6) return err('ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួ'); if(p!==p2) return err('ពាក្យសម្ងាត់មិនដូចគ្នា');
@@ -401,7 +412,7 @@ function renderAdmin(t){
   } else if(atab==='data'){
     const pre=window.Cloud?Cloud.panel():'';
     const keys=Object.keys(localStorage).filter(k=>k.startsWith('beginner-studio')); const kb=keys.reduce((a,k)=>a+(localStorage.getItem(k)||'').length,0)/1024;
-    el.innerHTML=pre+`<div class="panel"><h3 class="sec">☁️ Backup ពី Cloud (ទិន្នន័យទាំងអស់របស់សាលា)</h3><p class="km">ទាញយកពី Firebase ផ្ទាល់៖ គណនី ថ្នាក់ សិស្ស ពិន្ទុ ប្រឡង កិច្ចការ (Worksheet) ក្តារថ្នាក់ វឌ្ឍនភាពសិស្សគ្រប់គ្នា ការជជែក ប្រអប់សារ ឯកសារដែលបានផ្ញើ វត្តមាន និងក្តារខៀនដែលបានរក្សាទុកក្នុងម៉ាស៊ីននេះ ជាឯកសារ .json មួយ។ បន្ទាប់មកដាក់ក្នុង Google Drive។</p>
+    el.innerHTML=pre+(window.Drive?Drive.panel():'')+`<div class="panel"><h3 class="sec">☁️ Backup ពី Cloud (ទិន្នន័យទាំងអស់របស់សាលា)</h3><p class="km">ទាញយកពី Firebase ផ្ទាល់៖ គណនី ថ្នាក់ សិស្ស ពិន្ទុ ប្រឡង កិច្ចការ (Worksheet) ក្តារថ្នាក់ វឌ្ឍនភាពសិស្សគ្រប់គ្នា ការជជែក ប្រអប់សារ ឯកសារដែលបានផ្ញើ វត្តមាន និងក្តារខៀនដែលបានរក្សាទុកក្នុងម៉ាស៊ីននេះ ជាឯកសារ .json មួយ។ បន្ទាប់មកដាក់ក្នុង Google Drive។</p>
       <div class="row"><button class="btn teal" onclick="Cloud.backup(this)" ${window.Cloud&&Cloud.joinLink&&Cloud.joinLink()?'':'disabled title="មិនទាន់ភ្ជាប់ Cloud"'}>☁️ Backup ពី Cloud</button><button class="btn ghost" onclick="Auth.scoresCsv()">📊 ពិន្ទុសិស្ស (Excel)</button></div>
       <p class="note" style="margin-top:12px">💡 Backup គ្រាន់តែអានទិន្នន័យ មិនប៉ះ ឬផ្អាកអ្វីទេ — គ្រូ និងសិស្សប្រើកម្មវិធីបានធម្មតា។ «⬆ Restore ទាំងអស់» ខាងក្រោម ដាក់តែអ្វីដែលបាត់ត្រឡប់វិញ ហើយទុកទិន្នន័យថ្មីជាង (ឧ. វឌ្ឍនភាពចុងក្រោយរបស់សិស្ស) ដដែល។</p></div><div class="panel"><h3 class="sec">💾 Backup / Restore ទិន្នន័យទាំងមូល</h3><p class="km">រួមមាន៖ គណនី ថ្នាក់ សិស្ស រូបថត ពិន្ទុ ប្រឡង ចម្លើយគ្រូ វឌ្ឍនភាពសិស្ស និងការកំណត់ — ${keys.length} ផ្នែក • ${kb.toFixed(0)} KB</p>
       <div class="row"><button class="btn teal" onclick="Auth.backupAll()">⬇ Backup ទាំងអស់</button><label class="btn ghost">⬆ Restore ទាំងអស់<input type="file" accept=".json" hidden onchange="Auth.restoreAll(this.files[0])"></label></div>

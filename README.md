@@ -21,3 +21,11 @@
 គណនីការពារកម្រិតថ្នាក់រៀន។ អ្នកណាមានតំណចូលថ្នាក់ អាចមើលទិន្នន័យថ្នាក់បាន — កុំផ្សព្វផ្សាយជាសាធារណៈ។
 
 Font: Kantumruy Pro (SIL OFL) • Font ក្ដារខៀន (SIL OFL)៖ Andika, Playpen Sans, Edu SA Beginner, Patrick Hand, Comic Neue, Lexend, Battambang, Noto Serif Khmer, Fasthand, Moul, Koulen • QR: qrcode-generator (MIT, Kazuhiko Arase)
+
+## ☁️ Backup ទៅ Google Drive (ថ្មី 2026-12-18)
+Admin › 💾 ទិន្នន័យ › **☁️ Backup ទៅ Drive ឥឡូវ** — ផ្ទុកទិន្នន័យទាំងមូលទៅ Folder «Beginner Class Backup» ក្នុង Google Drive (ទុក ៣០ ច្បាប់ចុងក្រោយ) និង **📋 មើល / Restore ពី Drive**។ Firebase នៅតែជាកន្លែងប្រើប្រាស់ប្រចាំថ្ងៃ (សិស្សមិនចាំបាច់មានគណនី Google)។
+
+កំណត់រួចហើយ៖ Google Drive API បើក • OAuth Client «Beginner Class Drive Backup» (origin https://vannybun.github.io) • Client ID ក្នុង `config.js`។
+
+### 🔒 សុវត្ថិភាព
+- អេក្រង់ «បង្កើតគណនី Admin» លេចតែពេលសាលាទទេពិតប្រាកដ ហើយទិន្នន័យ Cloud ផ្ទុកចប់ប៉ុណ្ណោះ (ការពារសិស្សបង្កើត Admin ខ្លួនឯង ពេលអ៊ីនធឺណិតយឺត)។
