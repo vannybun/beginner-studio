@@ -7,7 +7,7 @@
 // =====================================================================
 (function(){
 window.IS_WEB = true; document.documentElement.classList.add('is-web'); document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('is-web')); if(document.body) document.body.classList.add('is-web');
-const VER='2026.12.10o';
+const VER='2026.12.18a';
 const FILES=['tts.js','qrcode.js','tracks.js','data.js','wordlist.js','lessons.js','slides.js','book.js','modern.js','htmlimg.js','export.js','class.js','rank.js','chat.js','notify.js','exam.js','worksheet.js','track.js','qrscan.js','auth.js','ctx.js','voice.js','lessonex.js','sg-courses.js','course.js','levelup.js','rich.js','games.js','board.js','sig.js','cert.js','honor.js','money.js','pending.js','app.js','picker.js','online.js'];
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const CK='bs-cloud', PREFIX='beginner-studio', CHUNK=300000;
@@ -154,7 +154,7 @@ const isProg = k => k.startsWith(PROG);
 const progSize = P => { try{ const S=JSON.parse(P); return Object.values(S.sec||{}).reduce((t,a)=>t+(a||[]).length,0) + Object.keys(S.level||{}).length + Object.keys((S.money||{}).got||{}).length; }catch(e){ return 0; } };
 
 /* ---------- push queue ---------- */
-const BASE={}, N={}, Q=new Map(); let timer=null, busy=false;
+const BASE={}, N={}, Q=new Map(), refusedSeen={}; let timer=null, busy=false;
 function allowed(k){
   const r=window.Auth&&Auth.role&&Auth.role();
   if(r==='student') return k===PREFIX+'-exams-v1' || k===PREFIX+'-ws-v1' || k===PREFIX+'-auth-v1' || k===PREFIX+'-board-v1' || k.startsWith(PREFIX+'-v1:');
@@ -176,7 +176,10 @@ async function flush(){
       if(isProg(k) && local==null && rem.v!=null){ BASE[k]=null; pendSet(k,0); continue; }   // 🛡 never delete a student's progress from the Cloud
       if(local!=null && rem.v!=null && rem.v!==local){ try{ out=J(merge(JSON.parse(BASE[k]||'null'),JSON.parse(local),JSON.parse(rem.v))); }catch(e){ out=local; } }
       if(isProg(k) && out!=null && rem.v!=null){ try{ out=J(growProg(JSON.parse(out),JSON.parse(rem.v))); }catch(e){} }
-      if(out!==rem.v) await writeOne(k,out,rem.n);
+      if(out!==rem.v){ try{ await writeOne(k,out,rem.n); }
+        catch(e){ if(e && e.code==='permission-denied'){   // 🛡 one record the Cloud refuses must never stop the others (e.g. a student's progress) from saving
+            console.warn('sync refused',k,e); pendSet(k,0); if(!refusedSeen[k]){ refusedSeen[k]=1; (typeof toast==='function')&&toast('⚠️ ការកែមួយមិនបានរក្សាទុកលើ Cloud ទេ (Firebase មិនអនុញ្ញាត) — ទិន្នន័យផ្សេងៗនៅតែរក្សាទុកធម្មតា'); } continue; }
+          throw e; } }
       if(isProg(k) && out!==local && progSize(out)>progSize(local) && !Q.has(k)){   // this phone was missing progress → give it back to the app now
         _set.call(localStorage,k,out); BASE[k]=out; try{ window.dispatchEvent(new CustomEvent('cloud-key',{detail:k})); }catch(e){} BASE[k]=_get.call(localStorage,k); pendSet(k,0); continue; }
       BASE[k]=local; if(!Q.has(k)) pendSet(k,0);   // what this app has seen: our own removals since now count as deletions, others' additions stay
@@ -435,6 +438,99 @@ const live = {
   rm(path){ if(!db) return Promise.resolve(); return F.deleteDoc(lref(...path)).catch(()=>{}); },
   upd(path, data){ if(!db) return Promise.resolve(); return F.updateDoc(lref(...path), data).catch(()=>{}); }
 };
-window.Cloud={ _media:list=>{ const cnt={a:0,b:0,p:0}; list.forEach(([f,dir])=>{ const k=addFile(f.name,f,dir); if(k) cnt[k]++; }); mediaDone(cnt); return cnt; }, live, checkUpdate, installBanner, install, standalone, refresh:refreshKey, roleLink, makeCode, _code, _codeKey:codeKey, code:()=>meta().code, flush:flushNow, panel, pickMedia, disconnect, setupScreen:()=>{ setupScreen(true); }, _connect, _join, _local, joinLink:()=>cloud?joinLink():null, qrSvg, on:()=>!!db, merge };
+
+/* ---------- ☁️ full Cloud backup (Admin): every synced record + every live doc/message/file + this device's whiteboards ---------- */
+const BOARD_DB='beginner-board';
+function boardIdb(){ return new Promise((res,rej)=>{ const r=indexedDB.open(BOARD_DB,1);
+  r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains('boards')) d.createObjectStore('boards',{keyPath:'id'}); if(!d.objectStoreNames.contains('meta')) d.createObjectStore('meta'); };   // same as board.js
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function readBoards(){ try{ const d=await boardIdb(); return await new Promise((res,rej)=>{ const t=d.transaction(['boards','meta'],'readonly'), out={boards:[], meta:{}};
+  t.objectStore('boards').getAll().onsuccess=e=>{ out.boards=e.target.result||[]; };
+  const ms=t.objectStore('meta'), kq=ms.getAllKeys(), vq=ms.getAll(); t.oncomplete=()=>{ (kq.result||[]).forEach((k,i)=>{ out.meta[k]=(vq.result||[])[i]; }); d.close(); res(out); }; t.onerror=()=>{ d.close(); rej(t.error); }; }); }catch(e){ return null; } }
+async function writeBoards(b){ if(!b||!Array.isArray(b.boards)) return 0; const d=await boardIdb(); return new Promise((res,rej)=>{ const t=d.transaction(['boards','meta'],'readwrite');
+  b.boards.forEach(x=>{ if(x&&x.id!=null) t.objectStore('boards').put(x); }); Object.entries(b.meta||{}).forEach(([k,v])=>t.objectStore('meta').put(v,k));
+  t.oncomplete=()=>{ d.close(); res(b.boards.length); }; t.onerror=()=>{ d.close(); rej(t.error); }; }); }
+const LIVE_PFX=/^(act|pres|soc|examlive|inbox|files|chat)_(.+)$/;
+async function cloudBackup(btn){
+  if(!cloud || !cloud.school) return toast('⚠️ មិនទាន់ភ្ជាប់ Cloud ទេ — ប្រើ «⬇ Backup ទាំងអស់» ខាងក្រោម');
+  const old=btn?btn.textContent:''; const say=t=>{ if(btn) btn.textContent=t; };
+  try{
+    if(btn) btn.disabled=true; say('⏳ កំពុងទាញពី Cloud…');
+    await initFB(); await flushNow();
+    const {out}=await fetchAll();
+    // anything on this device that is not in the Cloud yet (never synced) is kept too
+    Object.keys(localStorage).filter(k=>k.startsWith(PREFIX) && k!==PREFIX+'-session' && !(k in out)).forEach(k=>{ out[k]=_get.call(localStorage,k); });
+    const LIVE={}, put=(p,v)=>{ LIVE[p]=v; };
+    const one=async (...p)=>{ const d=await F.getDoc(lref(...p)); if(d.exists()) put(p.join('/'), d.data()); };
+    const many=async (...p)=>{ const s=await F.getDocs(lcol(...p)); s.forEach(d=>put([...p,d.id].join('/'), d.data())); return s.docs.map(d=>d.id); };
+    // classes = class list + every class that still has live data (also deleted classes)
+    const ids=new Set(); try{ (JSON.parse(out[PREFIX+'-class-v1']||'{}').classes||[]).forEach(c=>{ if(c&&c.id) ids.add(String(c.id)); }); }catch(e){}
+    const top=await F.getDocs(F.collection(db,'schools',cloud.school,'live'));
+    top.forEach(d=>{ put(d.id, d.data()); const m=d.id.match(LIVE_PFX); if(m) ids.add(m[2]); });
+    let i=0;
+    for(const cid of ids){
+      say(`⏳ ថ្នាក់ ${++i}/${ids.size}…`);
+      await Promise.all(['act_','pres_','soc_','examlive_','inbox_','files_','chat_'].map(p=>LIVE[p+cid]?null:one(p+cid)).concat([many('inbox_'+cid,'m'), many('files_'+cid,'f')]));
+      const convs=await many('chat_'+cid,'c');
+      await Promise.all(convs.map(k=>many('chat_'+cid,'c',k,'m')));
+    }
+    say('⏳ ក្តារខៀន…'); const boards=await readBoards();
+    const n=Object.keys(out).length, m=Object.keys(LIVE).length, nb=boards?boards.boards.length:0;
+    const blob=new Blob([JSON.stringify({app:'beginner-studio', v:2, kind:'cloud', ts:Date.now(), school:cloud.school, data:out, live:LIVE, local:boards?{boards}:{} })],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`beginner-studio-CLOUD-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+    toast(`✅ Backup ពី Cloud រួចរាល់៖ ${n} ផ្នែកទិន្នន័យ • ${m} សារ/ឯកសារ/វត្តមាន${nb?` • ${nb} ក្តារខៀន`:''}`);
+  }catch(e){ console.warn('cloudBackup',e); toast('⚠️ Backup មិនបាន៖ '+(e&&e.code||e&&e.message||e)); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent=old; } }
+}
+/* ---------- ⬆ Restore = put back only what is missing; newer data always wins ----------
+   Nobody else has to do anything: teachers and students keep working and keep their latest progress.
+   • a record missing now → restored from the backup
+   • progress → the furthest of both is kept (lesson 7 stays lesson 7 even if the backup says lesson 5)
+   • other records → today's values win; items that are only in the backup (deleted or lost since) are added back
+   • messages, files, whiteboards → only the ones missing now are added back */
+function fillBack(c, b){
+  if(c==null) return b; if(b==null) return c;
+  if(Array.isArray(c) && Array.isArray(b)){
+    const have=new Map(c.map(x=>[idOf(x),x])), out=c.map(x=>{ const y=b.find(z=>idOf(z)===idOf(x)); return isObj(x)&&isObj(y) ? fillBack(x,y) : x; });
+    b.forEach(y=>{ if(!have.has(idOf(y))) out.push(y); }); return out; }
+  if(isObj(c) && isObj(b)){ const o={...c}; Object.keys(b).forEach(k=>{ o[k] = k in c ? fillBack(c[k],b[k]) : b[k]; }); return o; }
+  return c;
+}
+function mergeBack(k, cv, bv){
+  if(cv==null) return bv; if(cv===bv) return cv;
+  let c, b; try{ c=JSON.parse(cv); b=JSON.parse(bv); }catch(e){ return cv; }
+  let o = isProg(k) ? growProg(c,b) : c;
+  o = fillBack(o, b); const s=J(o); return s===J(c) ? cv : s;
+}
+async function restoreMerge(d){
+  const res={changed:0, same:0, live:0, liveHad:0, boards:0, skipped:0};
+  const B=(d&&d.data)||{}, keys=Object.keys(B).filter(k=>k.startsWith(PREFIX) && k!==PREFIX+'-session' && B[k]!=null);
+  const on=!!(cloud&&cloud.school);
+  if(on){ await initFB(); await flushNow(); }
+  for(const k of keys){
+    if(on){ const r=await fetchOne(k), v=mergeBack(k, r.v, String(B[k]));      // read right before writing: a save made a moment ago is kept
+      if(v!==r.v){ await writeOne(k, v, r.n); res.changed++; } else res.same++;
+      _set.call(localStorage,k,v); BASE[k]=v; }
+    else { const cv=_get.call(localStorage,k), v=mergeBack(k, cv, String(B[k])); if(v!==cv){ _set.call(localStorage,k,v); res.changed++; } else res.same++; }
+  }
+  // whiteboards on this device: add the ones that are not here
+  try{ const bk=d&&d.local&&d.local.boards; if(bk&&Array.isArray(bk.boards)){ const now=await readBoards(), ids=new Set(((now&&now.boards)||[]).map(x=>x.id));
+    const add=bk.boards.filter(x=>x&&x.id!=null&&!ids.has(x.id)); const meta={}; Object.entries(bk.meta||{}).forEach(([k,v])=>{ if(!now||!(k in now.meta)) meta[k]=v; });
+    res.boards=await writeBoards({boards:add, meta}); } }catch(e){ console.warn('restore boards',e); }
+  // messages / files / presence: add only the ones missing now (never overwrite today's)
+  const L=d&&d.live&&typeof d.live==='object'?Object.entries(d.live).filter(([p,v])=>String(p).split('/').length%2===1 && v && typeof v==='object'):[];
+  if(L.length){
+    if(!on) res.skipped=L.length;
+    else { const miss=[];
+      for(let i=0;i<L.length;i+=40){ const part=L.slice(i,i+40); const ex=await Promise.all(part.map(([p])=>F.getDoc(lref(...String(p).split('/'))).then(s=>s.exists()))); part.forEach((x,j)=>{ if(ex[j]) res.liveHad++; else miss.push(x); }); }
+      let b=F.writeBatch(db), ops=0, bytes=0;
+      for(const [p,v] of miss){ const sz=JSON.stringify(v).length; if(ops>=400 || bytes+sz>8e6){ await b.commit(); b=F.writeBatch(db); ops=0; bytes=0; }
+        b.set(lref(...String(p).split('/')), v); ops++; bytes+=sz; res.live++; }
+      if(ops) await b.commit(); }
+  }
+  return res;
+}
+
+window.Cloud={ backup:cloudBackup, restoreMerge, _media:list=>{ const cnt={a:0,b:0,p:0}; list.forEach(([f,dir])=>{ const k=addFile(f.name,f,dir); if(k) cnt[k]++; }); mediaDone(cnt); return cnt; }, live, checkUpdate, installBanner, install, standalone, refresh:refreshKey, roleLink, makeCode, _code, _codeKey:codeKey, code:()=>meta().code, flush:flushNow, panel, pickMedia, disconnect, setupScreen:()=>{ setupScreen(true); }, _connect, _join, _local, joinLink:()=>cloud?joinLink():null, qrSvg, on:()=>!!db, merge };
 boot();
 })();

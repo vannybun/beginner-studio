@@ -1,19 +1,74 @@
 rules_version = '2';
+// Beginner English Studio — safer Firestore rules (step 1, works with today's app, no code change)
+// What this adds over the old rules:
+//   • nobody can delete the school's main data (accounts, classes, exams, worksheets, scores, progress)
+//   • every write today's app makes is still accepted, so saving never stops (progress, scores, clearing results, deleting a class)
+//   • only the app's own document names and fields are accepted (no junk, size limits)
+//   • class codes can be created once and never changed or deleted
+// What it can NOT do yet: tell a student from a teacher. The app signs everyone in anonymously,
+// so anyone with the class code can still READ the school's data. That needs step 2 (app code change).
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Beginner English Studio: schools/{secret school code}/kv/{key}
+
+    function signedIn() { return request.auth != null; }
+    function okSchool(school) { return school.size() >= 20 && school.size() <= 64; }
+
+    // ---------- schools/{school}/kv/{key} : the app's synced data ----------
     match /schools/{school}/kv/{key} {
-      allow read, write: if request.auth != null && school.size() >= 20;
+      function isIndex() { return key == '_index'; }
+      function isPart()  { return key.matches('^beginner-studio[A-Za-z0-9:_.-]*~[0-9]{1,3}$'); }
+      function isMain()  { return key.matches('^beginner-studio[A-Za-z0-9:_.-]*$'); }
+      function partBase() { return key.split('~')[0]; }
+      function partNo()   { return int(key.split('~')[1]); }
+      function basePath() { return /databases/$(database)/documents/schools/$(school)/kv/$(partBase()); }
+
+      function goodMain(d) {
+        return d.keys().hasOnly(['d','n','ts','by'])
+          && d.get('n', 0) is int && d.get('n', 0) >= 0 && d.get('n', 0) <= 300
+          && (!('d' in d) || (d.d is string && d.d.size() <= 320000))
+          && (!('ts' in d) || d.ts is int)
+          && (!('by' in d) || (d.by is string && d.by.size() <= 120));
+      }
+      function goodPart(d) { return d.keys().hasOnly(['d']) && d.d is string && d.d.size() <= 320000; }
+      function goodIndex(d) { return d.keys().size() <= 5000; }
+
+      function isProg() { return key.matches('^beginner-studio-v1:.*$'); }
+      // records the app itself never deletes
+      function isCore() { return isProg() || key in ['beginner-studio-auth-v1','beginner-studio-class-v1','beginner-studio-exams-v1','beginner-studio-ws-v1','beginner-studio-board-v1']; }
+
+      allow get, list: if signedIn() && okSchool(school);
+
+      allow create: if signedIn() && okSchool(school) && (
+           (isIndex() && goodIndex(request.resource.data))
+        || (isPart()  && goodPart(request.resource.data))
+        || (isMain()  && goodMain(request.resource.data)));
+
+      allow update: if signedIn() && okSchool(school) && (
+           (isIndex() && goodIndex(request.resource.data))
+        || (isPart()  && goodPart(request.resource.data))
+        || (isMain()  && goodMain(request.resource.data)));
+
+      // Main records (accounts, classes, exams, worksheets, board, progress) can never be deleted.
+      // Leftover pieces of a big record may be deleted only when the record no longer needs them.
+      allow delete: if signedIn() && okSchool(school) && (
+           (isMain() && !isCore())
+        || (isPart() && (!existsAfter(basePath()) || getAfter(basePath()).data.get('n', 0) <= partNo())));
     }
-    // 💬 realtime: presence, friends, chat (schools/{school}/live/...)
+
+    // ---------- schools/{school}/live/... : presence, friends, chat ----------
     match /schools/{school}/live/{doc=**} {
-      allow read, write: if request.auth != null && school.size() >= 20;
+      allow read: if signedIn() && okSchool(school);
+      allow create, update: if signedIn() && okSchool(school) && request.resource.data.size() < 2000;
+      allow delete: if signedIn() && okSchool(school);
     }
-    // 6-character class codes -> school (get only, no listing; create once)
+
+    // ---------- codes/{code} : 6-character class code -> school ----------
     match /codes/{code} {
-      allow get: if request.auth != null;
-      allow create: if request.auth != null && code.size() == 6
-                    && request.resource.data.s is string && request.resource.data.s.size() >= 20;
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['s','c','ts'])
+        && request.resource.data.s is string && request.resource.data.s.size() >= 20;
+      // no list, no update, no delete
     }
   }
 }

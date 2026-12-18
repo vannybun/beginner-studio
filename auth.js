@@ -401,7 +401,9 @@ function renderAdmin(t){
   } else if(atab==='data'){
     const pre=window.Cloud?Cloud.panel():'';
     const keys=Object.keys(localStorage).filter(k=>k.startsWith('beginner-studio')); const kb=keys.reduce((a,k)=>a+(localStorage.getItem(k)||'').length,0)/1024;
-    el.innerHTML=pre+`<div class="panel"><h3 class="sec">💾 Backup / Restore ទិន្នន័យទាំងមូល</h3><p class="km">រួមមាន៖ គណនី ថ្នាក់ សិស្ស រូបថត ពិន្ទុ ប្រឡង ចម្លើយគ្រូ វឌ្ឍនភាពសិស្ស និងការកំណត់ — ${keys.length} ផ្នែក • ${kb.toFixed(0)} KB</p>
+    el.innerHTML=pre+`<div class="panel"><h3 class="sec">☁️ Backup ពី Cloud (ទិន្នន័យទាំងអស់របស់សាលា)</h3><p class="km">ទាញយកពី Firebase ផ្ទាល់៖ គណនី ថ្នាក់ សិស្ស ពិន្ទុ ប្រឡង កិច្ចការ (Worksheet) ក្តារថ្នាក់ វឌ្ឍនភាពសិស្សគ្រប់គ្នា ការជជែក ប្រអប់សារ ឯកសារដែលបានផ្ញើ វត្តមាន និងក្តារខៀនដែលបានរក្សាទុកក្នុងម៉ាស៊ីននេះ ជាឯកសារ .json មួយ។ បន្ទាប់មកដាក់ក្នុង Google Drive។</p>
+      <div class="row"><button class="btn teal" onclick="Cloud.backup(this)" ${window.Cloud&&Cloud.joinLink&&Cloud.joinLink()?'':'disabled title="មិនទាន់ភ្ជាប់ Cloud"'}>☁️ Backup ពី Cloud</button><button class="btn ghost" onclick="Auth.scoresCsv()">📊 ពិន្ទុសិស្ស (Excel)</button></div>
+      <p class="note" style="margin-top:12px">💡 Backup គ្រាន់តែអានទិន្នន័យ មិនប៉ះ ឬផ្អាកអ្វីទេ — គ្រូ និងសិស្សប្រើកម្មវិធីបានធម្មតា។ «⬆ Restore ទាំងអស់» ខាងក្រោម ដាក់តែអ្វីដែលបាត់ត្រឡប់វិញ ហើយទុកទិន្នន័យថ្មីជាង (ឧ. វឌ្ឍនភាពចុងក្រោយរបស់សិស្ស) ដដែល។</p></div><div class="panel"><h3 class="sec">💾 Backup / Restore ទិន្នន័យទាំងមូល</h3><p class="km">រួមមាន៖ គណនី ថ្នាក់ សិស្ស រូបថត ពិន្ទុ ប្រឡង ចម្លើយគ្រូ វឌ្ឍនភាពសិស្ស និងការកំណត់ — ${keys.length} ផ្នែក • ${kb.toFixed(0)} KB</p>
       <div class="row"><button class="btn teal" onclick="Auth.backupAll()">⬇ Backup ទាំងអស់</button><label class="btn ghost">⬆ Restore ទាំងអស់<input type="file" accept=".json" hidden onchange="Auth.restoreAll(this.files[0])"></label></div>
       <p class="note" style="margin-top:12px">💡 សូម Backup យ៉ាងហោចណាស់ម្តងក្នុងមួយសប្តាហ៍ ហើយទុកក្នុង USB ឬ Google Drive។ ឯកសារ Backup មានព័ត៌មានសិស្ស — សូមរក្សាឱ្យមានសុវត្ថិភាព។</p></div>`;
   } else {
@@ -442,8 +444,29 @@ function teacherInvite(u, pass){
 }
 function delUser(id){ const u=A.users.find(x=>x.id===id); if(!confirm('លុបគណនី «'+u.name+'»?')) return; A.users=A.users.filter(x=>x.id!==id); saveA(); log('លុបគណនី: '+u.name); render(); }
 function _own(cid, tid){ const D=classData(); const c=D.classes.find(x=>x.id===cid); if(tid) c.owner=tid; else delete c.owner; localStorage.setItem(CK, JSON.stringify(D)); log('កំណត់គ្រូបន្ទុក: '+c.name); toast('✅ រក្សាទុក'); setTimeout(()=>reload(),500); }
+function scoresCsv(){
+  const D=classData(), q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', rows=[['ថ្នាក់','ឈ្មោះសិស្ស','ឈ្មោះគណនី','ខែ','ពិន្ទុសរុប','ពិន្ទុពេញ','ភាគរយ']];
+  (D.classes||[]).forEach(c=>{
+    const months=Object.keys(c.scores||{}).filter(m=>Object.keys(c.scores[m]||{}).length).sort();
+    (c.students||[]).forEach(s=>{
+      const acc=A.users.find(u=>u.role==='student'&&u.classId===c.id&&u.studentId===s.id);
+      if(!months.length) rows.push([c.name,s.name,acc?acc.username:'','','','','']);
+      months.forEach(m=>{ const cols=(c.colsM&&c.colsM[m]&&c.colsM[m].length)?c.colsM[m]:(c.cols||[]); const r=(c.scores[m]||{})[s.id]||{};
+        let t=0, any=false; cols.forEach(x=>{ const v=parseFloat(r[x.id]); if(!isNaN(v)){ t+=v; any=true; } });
+        const mx=cols.reduce((a,x)=>a+(+x.max||0),0);
+        rows.push([c.name,s.name,acc?acc.username:'',m, any?t:'', mx||'', any&&mx?Math.round(t/mx*1000)/10:'']); });
+    });
+  });
+  const b=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`beginner-studio-scores-${new Date().toISOString().slice(0,10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  toast(`✅ ពិន្ទុសិស្ស ${rows.length-1} ជួរ`);
+}
 function backupAll(){ const o={}; Object.keys(localStorage).filter(k=>k.startsWith('beginner-studio')).forEach(k=>o[k]=localStorage.getItem(k)); const b=new Blob([JSON.stringify({app:'beginner-studio',v:1,ts:Date.now(),data:o})],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`beginner-studio-FULL-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); log('Backup ទាំងអស់'); }
-function restoreAll(f){ if(!f) return; f.text().then(t=>{ const d=JSON.parse(t); if(d.app!=='beginner-studio'||!d.data) throw 0; if(!confirm('ជំនួសទិន្នន័យទាំងអស់ដោយ Backup នេះ? (ត្រូវចូលប្រព័ន្ធម្តងទៀត)')) return; Object.keys(localStorage).filter(k=>k.startsWith('beginner-studio')).forEach(k=>localStorage.removeItem(k)); Object.entries(d.data).forEach(([k,v])=>localStorage.setItem(k,v)); dropSession(); reload(); }).catch(()=>toast('ឯកសារ Backup មិនត្រឹមត្រូវ')); }
+function restoreAll(f){ if(!f) return; f.text().then(t=>{ const d=JSON.parse(t); if(d.app!=='beginner-studio'||!d.data) throw 0;
+  if(!confirm('ដាក់ Backup នេះចូលវិញ?\n\n• ទិន្នន័យដែលបាត់ នឹងត្រឡប់មកវិញ\n• ទិន្នន័យថ្មីជាង (វឌ្ឍនភាពសិស្ស ពិន្ទុ គណនី សារ) នៅដដែល មិនត្រូវជំនួសទេ\n• គ្រូ និងសិស្សមិនចាំបាច់ធ្វើអ្វីទេ')) return;
+  if(!window.Cloud||!Cloud.restoreMerge) throw 0; toast('⏳ កំពុងដាក់ Backup ចូលវិញ… សូមកុំបិទ');
+  return Cloud.restoreMerge(d).then(r=>{ alert(`✅ Restore រួចរាល់\n• ${r.changed} ផ្នែកទិន្នន័យ បានបំពេញអ្វីដែលបាត់\n• ${r.same} ផ្នែក ពេញលេញស្រាប់ (មិនប៉ះ)\n• ${r.live} សារ/ឯកសារ បានដាក់ត្រឡប់${r.boards?`\n• ${r.boards} ក្តារខៀន`:''}${r.skipped?`\n⚠️ សារ/ឯកសារ ${r.skipped} មិនបានដាក់ត្រឡប់ ព្រោះម៉ាស៊ីននេះមិនទាន់ភ្ជាប់ Cloud`:''}`); reload(); },
+    e=>{ console.warn('restore',e); alert('⚠️ Restore មិនបានចប់៖ '+(e&&e.code||e&&e.message||e)+'\nទិន្នន័យដែលមានស្រាប់មិនត្រូវបានលុបទេ។ សូមសាកម្តងទៀត។'); }); }).catch(()=>toast('ឯកសារ Backup មិនត្រឹមត្រូវ')); }
 
 function about(){
   modal(`<div class="about"><div class="ab-logo">📚</div><h3>កម្មវិធីគ្រប់គ្រងថ្នាក់រៀន</h3><p class="km">Beginner Class • រៀន • បង្រៀន • អនុវត្ត</p>
@@ -476,7 +499,7 @@ function meSave(){ const u=user(), n=document.getElementById('meN').value.trim()
 function renameUser(cid,sid,name){ const u=A.users.find(x=>x.role==='student'&&x.classId===cid&&x.studentId===sid); if(u&&name&&u.name!==name){ u.name=name; saveA(); } }
 function sigForm(){ const v=id=>{ const e=document.getElementById(id); return e?e.value:null; }; EP.form={n:v('meN'),t:v('meT'),g:v('meG'),b:v('meB')}; }
 window.Auth = { _saveA:()=>saveA(), _sigEdit:()=>{ sigForm(); Sig.open(EP.sig, url=>{ if(url!=null) EP.sig=url; editStaff(true); }); }, _sigDel:()=>{ sigForm(); EP.sig=''; editStaff(true); }, _sigUrl:()=>EP.sig, sigOf:id=>{ const u=A.users.find(x=>x.id===id); return u&&u.sig||''; }, assignClass:(cid,tids)=>{ A.users.forEach(u=>{ if(u.role==='teacher'&&tids.includes(u.id)){ u.classIds=[...new Set([...(u.classIds||[]),cid])]; u.ts=Date.now(); } }); saveA(); }, editStaff, _staffSave:staffSave, _lxGo:lxGo, viewAs, asStaff, backToStaff, qrZip, editMe, _mePic:mePic, _meSave:meSave, _rename:renameUser, moveStudent, about, _stuFind, showQR, qrPng:id=>qrPng(A.users.find(x=>x.id===id)), qrLinkOf, invite:id=>teacherInvite(A.users.find(x=>x.id===id)), gate, user, role, progressKey, canSeeClass, headerChip, menu, logout, changePass, renderMe, renderAdmin, accountsPanel, printCards, avatarFor,
-  editUser, delUser, backupAll, restoreAll, log, data:()=>A,
+  editUser, delUser, backupAll, restoreAll, scoresCsv, log, data:()=>A,
   _setup, _loginAs, _login, _pin, _recover, _doRecover, _cp, _mk, _rp, _tg, _own, _saveUser,
   _tab:r=>{ LS.tab=r; LS.stu=null; LS.pin=''; loginScreen(); }, _cls:id=>{ LS.cls=id; loginScreen(); }, _stu:id=>{ LS.stu=id; LS.pin=''; loginScreen(); } };
 })();
