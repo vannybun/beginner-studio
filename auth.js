@@ -28,7 +28,12 @@ async function checkPass(u, p){ return u.hash && u.hash===await sha(u.salt+'|'+p
 const randPin = () => String(Math.floor(1000+Math.random()*9000));
 
 /* ---------- session ---------- */
-function user(){ if(!SESSION) return null; const u=A.users.find(x=>x.id===SESSION.uid && !x.disabled && (x.sv||0)===(SESSION.sv||0)); return u||null; }
+/* 🔒 Admin allow-list — only the account IDs listed in config.js (window.BS_ADMIN_IDS) can act as Admin.
+   config.js lives on GitHub, which only the owner (លោក ប៊ុន វណ្ណនី) can change, so nobody can make themselves
+   Admin from inside the app: an «admin» account that is not on the list cannot log in and is treated as nobody. */
+function adminIds(){ const L=window.BS_ADMIN_IDS; return Array.isArray(L)?L.filter(Boolean):[]; }
+function adminOK(u){ if(!u||u.role!=='admin') return true; const L=adminIds(); return !L.length || L.includes(u.id); }
+function user(){ if(!SESSION) return null; const u=A.users.find(x=>x.id===SESSION.uid && !x.disabled && (x.sv||0)===(SESSION.sv||0) && adminOK(x)); return u||null; }
 function role(){ const u=user(); return u?u.role:null; }
 function progressKey(){ const u=user(); return u && u.role==='student' ? ':'+u.id : ''; }
 function log(ev, u){ u=u||user(); A.log.unshift({ts:Date.now(), uid:u?u.id:null, name:u?u.name:'—', role:u?u.role:'', ev}); A.log=A.log.slice(0,400); saveA(); }
@@ -119,12 +124,12 @@ function gate(){
   if(user()){ applyRole(); return true; }
   const el=document.createElement('div'); el.id='auth';
   document.body.appendChild(el); document.body.classList.add('auth-open');
-  if(!A.users.some(u=>u.role==='admin')){
+  if(!A.users.some(u=>u.role==='admin'&&adminOK(u))){
     // 🔒 never offer «create Admin» unless this is truly a brand-new, empty school whose data finished loading.
     //    (Before: a phone that opened the class link while Cloud data was still loading saw this screen,
     //     and anyone could make themselves Admin — that account then synced into the school.)
     const cloudOn=!!(window.Cloud&&Cloud.has&&Cloud.has()), ready=!cloudOn||(Cloud.ready&&Cloud.ready());
-    if(A.users.length || !ready) waitScreen(); else setupScreen();
+    if(A.users.length || !ready || adminIds().length) waitScreen(); else setupScreen();
   } else loginScreen();
   return false;
 }
@@ -143,7 +148,7 @@ function setupScreen(){
     <button class="au-btn" onclick="Auth._setup()">✅ បង្កើតគណនី Admin</button>`);
 }
 async function _setup(){
-  if(A.users.length || (window.Cloud&&Cloud.has&&Cloud.has()&&!(Cloud.ready&&Cloud.ready()))) return waitScreen();
+  if(A.users.length || adminIds().length || (window.Cloud&&Cloud.has&&Cloud.has()&&!(Cloud.ready&&Cloud.ready()))) return waitScreen();
   const n=$('#auN').value.trim()||'Admin', un=$('#auU').value.trim().toLowerCase(), p=$('#auP').value, p2=$('#auP2').value;
   if(!/^[a-z0-9._-]{3,}$/.test(un)) return err('Username ត្រូវមានយ៉ាងតិច ៣ តួ (a-z, 0-9)');
   if(p.length<6) return err('ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួ'); if(p!==p2) return err('ពាក្យសម្ងាត់មិនដូចគ្នា');
@@ -187,6 +192,7 @@ async function _login(){
   const un=$('#auU').value.trim().toLowerCase(), p=$('#auP').value;
   const u=A.users.find(x=>x.username===un && x.role===LS.tab && !x.disabled) || A.users.find(x=>x.username===un && LS.tab==='teacher' && x.role==='admin' && !x.disabled);
   if(!u || !(await checkPass(u,p))){ log('ចូលមិនបាន: '+un); return err('Username ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ'); }
+  if(!adminOK(u)){ log('⛔ Admin មិនបានអនុញ្ញាត ព្យាយាមចូល: '+un); return err('⛔ គណនី Admin នេះមិនបានអនុញ្ញាតដោយម្ចាស់កម្មវិធីទេ'); }
   const keep=!!($('#auKeep')&&$('#auKeep').checked); if(keep) localStorage.setItem('bs-keep-pref','1'); else localStorage.removeItem('bs-keep-pref');
   login(u, keep);
 }
@@ -389,8 +395,8 @@ function renderAdmin(t){
   const D=classData(), el=document.getElementById('adTab');
   if(atab==='users'){
     const staff=A.users.filter(u=>u.role!=='student');
-    el.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">👥 គណនីគ្រូ និង Admin</h3><div class="row"><button class="btn teal" onclick="Auth.editUser(null,'teacher')">＋ គណនីគ្រូ</button><button class="btn ghost" onclick="Auth.editUser(null,'admin')">＋ Admin</button></div></div>
-      <div class="au-grid">${staff.map(u=>`<div class="au-ucard ${u.disabled?'off':''}">${avatarFor(u,56)}<b>${esc(u.name)}</b><code>@${esc(u.username)}</code><span class="au-badge" style="background:${ROLE[u.role].c}">${ROLE[u.role].i} ${ROLE[u.role].km}</span>
+    el.innerHTML=`<div class="panel"><div class="row" style="justify-content:space-between"><h3 class="sec" style="margin:0">👥 គណនីគ្រូ និង Admin</h3><div class="row"><button class="btn teal" onclick="Auth.editUser(null,'teacher')">＋ គណនីគ្រូ</button>${adminIds().length?`<button class="btn ghost" onclick="Auth._adminLocked()" title="Admin ថ្មីត្រូវការការអនុញ្ញាតពីម្ចាស់កម្មវិធី">🔒 ＋ Admin</button>`:`<button class="btn ghost" onclick="Auth.editUser(null,'admin')">＋ Admin</button>`}</div></div>
+      <div class="au-grid">${staff.map(u=>`<div class="au-ucard ${u.disabled?'off':''}">${avatarFor(u,56)}<b>${esc(u.name)}</b><code>@${esc(u.username)}</code><small style="opacity:.6">ID: ${esc(u.id)}</small><span class="au-badge" style="background:${ROLE[u.role].c}">${ROLE[u.role].i} ${ROLE[u.role].km}</span>${adminOK(u)?'':'<span class="au-badge" style="background:#dc2626">⛔ មិនបានអនុញ្ញាត — ចូលមិនបាន</span>'}
         ${u.role==='teacher'?`<small>🏫 ${(D.classes||[]).filter(c=>c.owner===u.id||(u.classIds||[]).includes(c.id)).map(c=>esc(c.name)).join(', ')||'—'}</small>`:''}
         <small>ចូលចុងក្រោយ៖ ${u.last?new Date(u.last).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):'—'}</small>
         <div class="row" style="justify-content:center;gap:4px"><button class="btn ghost sm" title="QR ចូលប្រព័ន្ធ" onclick="Auth.showQR('${u.id}')">📱</button>${u.role==='teacher'?`<button class="btn ghost sm" title="ផ្ញើតំណចូល" onclick="Auth.invite('${u.id}')">✉️</button>`:''}<button class="btn ghost sm" onclick="Auth.editUser('${u.id}')">✎</button>${u.id!==user().id?`<button class="btn ghost sm" onclick="Auth._tg('${u.id}')">${u.disabled?'✅':'⛔'}</button><button class="btn ghost sm" onclick="Auth.delUser('${u.id}')">🗑</button>`:''}</div></div>`).join('')}</div></div>`;
@@ -431,11 +437,18 @@ function editUser(id, r){
     ${u.role==='teacher'?`<div class="au-l">ថ្នាក់ទទួលបន្ទុក<div class="au-cls">${(classData().classes||[]).map(c=>`<label><input type="checkbox" value="${c.id}" ${(u.classIds||[]).includes(c.id)||c.owner===u.id&&id?'checked':''}> ${esc(c.name)}</label>`).join('')||'<span class="note">មិនទាន់មានថ្នាក់</span>'}</div></div>`:''}
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" onclick="closeModal()">បោះបង់</button><button class="btn teal" onclick="Auth._saveUser('${id||''}','${u.role}')">💾 រក្សាទុក</button></div>`);
 }
+function adminLocked(){
+  modal(`<h3>🔒 Admin ថ្មី ត្រូវការការអនុញ្ញាតពីម្ចាស់កម្មវិធី</h3>
+    <p class="km">ដើម្បីសុវត្ថិភាព គ្មាននរណាម្នាក់អាចបង្កើត ឬក្លាយជា Admin ពីក្នុងកម្មវិធីបានទេ សូម្បីតែ Admin ខ្លួនឯង។ មានតែគណនីដែលមាន ID ក្នុង <code>config.js</code> (<code>BS_ADMIN_IDS</code>) លើ GitHub ទើបជា Admin បាន។</p>
+    <p class="km">👉 បង្កើតគណនី <b>គ្រូ</b> ជាមុនសិន → ផ្ញើ ID របស់គណនីនោះទៅម្ចាស់កម្មវិធី (លោក ប៊ុន វណ្ណនី) ដើម្បីបន្ថែម។</p>
+    <div class="row" style="justify-content:flex-end"><button class="btn teal" onclick="closeModal()">យល់ព្រម</button></div>`);
+}
 async function _saveUser(id, r){
   const n=$('#euN').value.trim(), un=$('#euU').value.trim().toLowerCase(), p=$('#euP').value;
   if(!n) return toast('សូមបញ្ចូលឈ្មោះ'); if(!/^[a-z0-9._-]{3,}$/.test(un)) return toast('Username យ៉ាងតិច ៣ តួ (a-z 0-9 . _ -)');
   if(A.users.some(x=>x.username===un && x.id!==id)) return toast('Username នេះមានរួចហើយ');
   let u=id?A.users.find(x=>x.id===id):null;
+  if(!id && r==='admin' && adminIds().length) return adminLocked();
   if(!u){ if(p.length<6) return toast('ពាក្យសម្ងាត់យ៉ាងតិច ៦ តួ'); u={id:uid(), role:r, created:Date.now()}; A.users.push(u); }
   u.name=n; u.username=un; if(p){ if(p.length<6) return toast('ពាក្យសម្ងាត់យ៉ាងតិច ៦ តួ'); await setPass(u,p); if(id && id!==(user()||{}).id) u.sv=(u.sv||0)+1; }
   if(r==='teacher') u.classIds=[...document.querySelectorAll('.au-cls input:checked')].map(x=>x.value);
@@ -509,7 +522,7 @@ function meSave(){ const u=user(), n=document.getElementById('meN').value.trim()
   if(window.Me) Me.setProfile(prof); closeModal(); const ch=document.querySelector('.au-chip'); if(ch) ch.outerHTML=headerChip(false); toast('✅ បានរក្សាទុក — គ្រូនឹងឃើញព័ត៌មានថ្មី'); if(window.render) render(); }
 function renameUser(cid,sid,name){ const u=A.users.find(x=>x.role==='student'&&x.classId===cid&&x.studentId===sid); if(u&&name&&u.name!==name){ u.name=name; saveA(); } }
 function sigForm(){ const v=id=>{ const e=document.getElementById(id); return e?e.value:null; }; EP.form={n:v('meN'),t:v('meT'),g:v('meG'),b:v('meB')}; }
-window.Auth = { _saveA:()=>saveA(), _sigEdit:()=>{ sigForm(); Sig.open(EP.sig, url=>{ if(url!=null) EP.sig=url; editStaff(true); }); }, _sigDel:()=>{ sigForm(); EP.sig=''; editStaff(true); }, _sigUrl:()=>EP.sig, sigOf:id=>{ const u=A.users.find(x=>x.id===id); return u&&u.sig||''; }, assignClass:(cid,tids)=>{ A.users.forEach(u=>{ if(u.role==='teacher'&&tids.includes(u.id)){ u.classIds=[...new Set([...(u.classIds||[]),cid])]; u.ts=Date.now(); } }); saveA(); }, editStaff, _staffSave:staffSave, _lxGo:lxGo, viewAs, asStaff, backToStaff, qrZip, editMe, _mePic:mePic, _meSave:meSave, _rename:renameUser, moveStudent, about, _stuFind, showQR, qrPng:id=>qrPng(A.users.find(x=>x.id===id)), qrLinkOf, invite:id=>teacherInvite(A.users.find(x=>x.id===id)), gate, user, role, progressKey, canSeeClass, headerChip, menu, logout, changePass, renderMe, renderAdmin, accountsPanel, printCards, avatarFor,
+window.Auth = { _adminLocked:adminLocked, adminOK, _saveA:()=>saveA(), _sigEdit:()=>{ sigForm(); Sig.open(EP.sig, url=>{ if(url!=null) EP.sig=url; editStaff(true); }); }, _sigDel:()=>{ sigForm(); EP.sig=''; editStaff(true); }, _sigUrl:()=>EP.sig, sigOf:id=>{ const u=A.users.find(x=>x.id===id); return u&&u.sig||''; }, assignClass:(cid,tids)=>{ A.users.forEach(u=>{ if(u.role==='teacher'&&tids.includes(u.id)){ u.classIds=[...new Set([...(u.classIds||[]),cid])]; u.ts=Date.now(); } }); saveA(); }, editStaff, _staffSave:staffSave, _lxGo:lxGo, viewAs, asStaff, backToStaff, qrZip, editMe, _mePic:mePic, _meSave:meSave, _rename:renameUser, moveStudent, about, _stuFind, showQR, qrPng:id=>qrPng(A.users.find(x=>x.id===id)), qrLinkOf, invite:id=>teacherInvite(A.users.find(x=>x.id===id)), gate, user, role, progressKey, canSeeClass, headerChip, menu, logout, changePass, renderMe, renderAdmin, accountsPanel, printCards, avatarFor,
   editUser, delUser, backupAll, restoreAll, scoresCsv, log, data:()=>A,
   _setup, _loginAs, _login, _pin, _recover, _doRecover, _cp, _mk, _rp, _tg, _own, _saveUser,
   _tab:r=>{ LS.tab=r; LS.stu=null; LS.pin=''; loginScreen(); }, _cls:id=>{ LS.cls=id; loginScreen(); }, _stu:id=>{ LS.stu=id; LS.pin=''; loginScreen(); } };
